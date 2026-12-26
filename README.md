@@ -143,6 +143,7 @@ earthlapse timelapse --bbox 73.02,18.95,73.12,19.03 --months 1-4  # an exact box
 | `--size` | Side of the square area, like `8km`. Default: fits the place's outline, between 4 and 25 km, or 6 km around `--center`. |
 | `--out` | `.gif` (default, kept under 3 MB), `.webp` (full size, small) or `.mp4` (crossfades, for social media). |
 | `--width` | Width of the animation in pixels. Default: 720. |
+| `--max-mb` | Biggest size allowed for a GIF, in MB (1,000,000 bytes). Default: 3. GIF only (errors with .webp or .mp4). New, [not in 0.1.6](#newest-version). |
 | `--seconds` | Seconds per year, for example `--seconds 1.5`. Defaults to 0.8 for GIF and WebP, 0.9 for MP4. The last year stays longer. New, [not in 0.1.6](#newest-version). |
 | `--frames-dir` | Also save every year as a full-size PNG. |
 | `--sheet` | Also save every year side by side in one picture (`.jpg` or `.png`). |
@@ -156,7 +157,7 @@ The first run downloads about 15 MB per year shown, only the parts of each file 
 
 Run `earthlapse cache` to see the folder and how much space the downloads use. `earthlapse cache --clear` removes only files that earthlapse put there and reports the space freed.
 
-<a id="newest-version"></a>`--seconds` and `earthlapse cache` came after 0.1.6. Until the next release, run them from the newest code:
+<a id="newest-version"></a>`--max-mb`, `--seconds` and `earthlapse cache` came after 0.1.6. Until the next release, run them from the newest code:
 
 ```sh
 uvx --from git+https://github.com/supremeinferno/earthlapse earthlapse cache

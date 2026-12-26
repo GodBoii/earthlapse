@@ -13,6 +13,7 @@ from earthlapse.cache import Cache, make_key
 from earthlapse.composite import Composite, Water
 from earthlapse.place import Area, PlaceSearchFailed
 from earthlapse.timelapse import YearFrame
+from earthlapse.render import GIF_MAX_BYTES
 
 
 def test_cache_in_shared_folder(tmp_path, monkeypatch, capsys):
@@ -190,7 +191,7 @@ def test_water_is_measured_only_when_asked_and_reported_on_stderr(monkeypatch, t
 
 def test_a_shrunk_gif_claims_the_3_mb_limit_only_if_it_met_it(monkeypatch, tmp_path, capsys):
     def shrunk_to_400(size_bytes):
-        def save(frames, path, *, seconds):
+        def save(frames, path, *, seconds, max_bytes):
             path.write_bytes(b"\0" * size_bytes)
             return 400
 
@@ -206,6 +207,69 @@ def test_a_shrunk_gif_claims_the_3_mb_limit_only_if_it_met_it(monkeypatch, tmp_p
     err = capsys.readouterr().err
     assert "shrunk to 400 px." in err and "3 MB. For" not in err
 
+@pytest.mark.parametrize("bad", ["0", "-5", "big", "nan", "inf", "1e-7", "1e308"])
+def test_bad_max_mb_says_what_is_allowed(monkeypatch, capsys, bad):
+    monkeypatch.setattr(pipeline, "resolve_area", lambda *a, **k: pytest.fail("should stop before looking anything up"))
+    with pytest.raises(SystemExit) as error:
+        cli.main(["timelapse", "x", "--max-mb", bad])
+    assert error.value.code == 2
+    assert "positive" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("out", ["t.webp", "t.mp4", "t.MP4"])
+def test_max_mb_with_non_gif_out_errors_before_lookup(monkeypatch, capsys, out):
+    monkeypatch.setattr(pipeline, "resolve_area", lambda *a, **k: pytest.fail("should stop before looking anything up"))
+    assert cli.main(["timelapse", "x", "--max-mb", "10", "--out", out]) == 2
+    assert "only works with .gif" in capsys.readouterr().err
+
+
+def test_max_mb_sets_the_gif_limit_and_message(monkeypatch, tmp_path, capsys):
+    seen = {}
+
+    def fake_save(frames, path, *, seconds, max_bytes):
+        seen["max_bytes"] = max_bytes
+        path.write_bytes(b"\0" * 9_500_000)
+        return 400
+
+    monkeypatch.setattr(pipeline, "save_animation", fake_save)
+    argv = ["timelapse", "Test Place", "--from", "2024", "--to", "2026"]
+
+    run(monkeypatch, tmp_path, argv, quiet=False)
+    assert seen["max_bytes"] == GIF_MAX_BYTES
+    assert "shrunk to 400 px." in capsys.readouterr().err
+
+    run(monkeypatch, tmp_path, argv + ["--max-mb", "10"], quiet=False)
+    assert seen["max_bytes"] == 10_000_000
+    assert "shrunk to 400 px to stay under 10 MB" in capsys.readouterr().err
+
+    # 2.3 * 1_000_000 is 2299999.9999999995 in float: round() keeps 2_300_000.
+    run(monkeypatch, tmp_path, argv + ["--max-mb", "2.3"], quiet=False)
+    assert seen["max_bytes"] == 2_300_000
+    err = capsys.readouterr().err
+    assert "shrunk to 400 px." in err and "2.3 MB. For" not in err
+
+
+def test_max_mb_works_without_out(monkeypatch, tmp_path):
+    seen = {}
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(pipeline, "resolve_area", lambda *a, **k: (Area("Test Place", 13.70, 52.36, 13.76, 52.40), []))
+    monkeypatch.setattr(pipeline, "clearest_months", lambda *a, **k: (7, 9))
+
+    def fake_build_years(area, grid, years, months_, cache, log, max_passes=6, progress=None, water=False):
+        rng = np.random.default_rng(1)
+        return [YearFrame(year, Composite(rng.integers(20, 200, (3, 60, 60), dtype=np.uint8), 3, 1.0, 0.0, 0.0)) for year in years]
+
+    def fake_save(frames, path, *, seconds, max_bytes):
+        seen["path"], seen["max_bytes"] = path, max_bytes
+        path.write_bytes(b"gif")
+        return frames[0].width
+
+    monkeypatch.setattr(pipeline, "build_years", fake_build_years)
+    monkeypatch.setattr(pipeline, "save_animation", fake_save)
+
+    code = cli.main(["timelapse", "Test Place", "--from", "2024", "--to", "2025", "--max-mb", "10", "--no-cache", "--quiet"])
+    assert code == 0
+    assert seen["path"].suffix == ".gif" and seen["max_bytes"] == 10_000_000
 
 def test_the_help_says_what_a_name_with_a_center_does_and_what_size_defaults_to(capsys):
     with pytest.raises(SystemExit):

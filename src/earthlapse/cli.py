@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import math
 import sys
 import urllib.error
 from collections.abc import Callable
@@ -26,6 +27,19 @@ def _logger(quiet: bool) -> Callable[[str], None]:
 def _path(text: str) -> Path:
     """A path from the command line, with ~ expanded even when it arrives quoted (agents often quote)."""
     return Path(text).expanduser()
+
+
+def _max_mb(text: str) -> float:
+    """Parse --max-mb as a positive finite number of megabytes (1 MB = 1,000,000 bytes)."""
+    try:
+        value = float(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"must be a positive number, got {text!r}") from None
+    if not (math.isfinite(value) and value > 0 and math.isfinite(value * 1_000_000)):
+        raise argparse.ArgumentTypeError(f"must be a positive number, got {text!r}")
+    if round(value * 1_000_000) < 1:
+        raise argparse.ArgumentTypeError("must be a positive number (at least 0.000001 MB)")
+    return value
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -71,6 +85,7 @@ def build_parser() -> argparse.ArgumentParser:
     t.add_argument("--months", default="auto", help="months of each year to use, e.g. 1-3 or jan-mar (default: the 3 clearest)")
     t.add_argument("--out", type=_path, help="output file: .gif (default), .webp or .mp4")
     t.add_argument("--width", type=int, default=720, help="output width in pixels (default 720)")
+    t.add_argument("--max-mb", type=_max_mb, metavar="MB", help=f"maximum GIF size in MB (1 MB = 1,000,000 bytes; default {GIF_MAX_BYTES / 1e6:g}); GIF only")
     t.add_argument("--seconds", type=float, help="seconds per year, with an extra pause on the last year")
     t.add_argument("--frames-dir", type=_path, help="also save every year as a full-size PNG in this folder")
     t.add_argument(
@@ -128,6 +143,8 @@ def run_timelapse(args: argparse.Namespace) -> int:
     log = _logger(args.quiet)
     if args.out is not None and args.out.suffix.lower() not in FORMATS:
         raise ValueError(f"--out must end in {', '.join(FORMATS)}")
+    if args.max_mb is not None and args.out is not None and args.out.suffix.lower() != ".gif":
+        raise ValueError("--max-mb only works with .gif output")
     if args.width < 64:
         raise ValueError("--width must be at least 64 pixels")
     # Fit both one frame at 30 fps and GIF's 16-bit centisecond delay including the final pause.
@@ -136,6 +153,7 @@ def run_timelapse(args: argparse.Namespace) -> int:
     if args.sheet is not None and args.sheet.suffix.lower() not in (".jpg", ".jpeg", ".png"):
         raise ValueError("--sheet must end in .jpg or .png")
 
+    max_bytes = GIF_MAX_BYTES if args.max_mb is None else round(args.max_mb * 1_000_000)
     cache = Cache(enabled=not args.no_cache)
     plan = make_plan(args.place, args.center, args.bbox, args.size, args.first, args.last, args.months, cache, log)
     try:
@@ -146,6 +164,7 @@ def run_timelapse(args: argparse.Namespace) -> int:
             out=args.out,
             width=args.width,
             seconds=args.seconds,
+            max_bytes=max_bytes,
             max_passes=args.max_passes,
             frames_dir=args.frames_dir,
             water=args.water,
@@ -161,8 +180,8 @@ def run_timelapse(args: argparse.Namespace) -> int:
 
     log(f"Wrote {result.path} ({result.size_bytes / 1e6:.1f} MB, {len(result.shown)} frames) in {result.seconds:.0f}s")
     if result.width < result.frame_width:
-        # Below GIF_MIN_WIDTH the GIF writer gives up, so the file can be over 3 MB: claim the limit only if met.
-        goal = " to stay under 3 MB" if result.size_bytes <= GIF_MAX_BYTES else ""
+        # Below GIF_MIN_WIDTH the GIF writer gives up, so the file can be over the limit: claim it only if met.
+        goal = f" to stay under {max_bytes / 1e6:g} MB" if result.size_bytes <= max_bytes else ""
         log(f"  The GIF was shrunk to {result.width} px{goal}. For full size, use --out with .webp or .mp4")
     if args.sheet:
         if args.sheet.parent != Path():

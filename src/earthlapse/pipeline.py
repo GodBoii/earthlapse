@@ -20,7 +20,7 @@ from PIL import Image
 from .cache import Cache
 from .grid import Grid, make_grid
 from .place import Area, resolve_area
-from .render import annotate, apply_stretch, contact_sheet, remove_haze, resize, save_animation, white_point
+from .render import GIF_MAX_BYTES, annotate, apply_stretch, contact_sheet, remove_haze, resize, save_animation, white_point
 from .stac import clearest_months, month_label, parse_months, period
 from .timelapse import Progress, YearFrame, build_years, too_bright
 
@@ -153,7 +153,7 @@ class Result:
     shown: list[int]  # the years in the animation
     pictures: list[np.ndarray]  # their finished colour pictures at full size, (h, w, 3) uint8
     frame_width: int  # width the frames were drawn at
-    width: int  # width written: smaller when a GIF had to shrink to stay under 3 MB
+    width: int  # width written: smaller when a GIF had to shrink to stay under max_bytes
     size_bytes: int
     seconds: float
     watermark: bool = True  # whether the pictures, this sheet included, carry the tool's name
@@ -243,6 +243,7 @@ def make_timelapse(
     water: bool = False,
     watermark: bool = True,
     seconds: float | None = None,
+    max_bytes: int = GIF_MAX_BYTES,
 ) -> Result:
     """Download, blend and draw every year of the plan, then save the animation.
 
@@ -300,7 +301,7 @@ def make_timelapse(
         out = folder / f"{slugify(label)}_{usable[0].year}-{usable[-1].year}{ext}"
     if out.parent != Path():
         out.parent.mkdir(parents=True, exist_ok=True)
-    written = save_animation(rendered, out, seconds=seconds)
+    written = save_animation(rendered, out, seconds=seconds, max_bytes=max_bytes)
     if progress is not None:
         progress.step()
     return Result(

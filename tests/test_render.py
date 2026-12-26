@@ -5,6 +5,7 @@ from PIL import Image
 from earthlapse.render import (
     ATTRIBUTION,
     BAR,
+    GIF_MAX_BYTES,
     annotate,
     contact_sheet,
     apply_stretch,
@@ -12,6 +13,7 @@ from earthlapse.render import (
     label_bars,
     nice_scale,
     remove_haze,
+    save_animation,
     save_gif,
     save_mp4,
     save_webp,
@@ -153,6 +155,23 @@ def test_gif_keeps_shrinking_past_half_size_when_it_must(tmp_path):
     width = save_gif(_noise_frames(count=3, size=(600, 400)), path, max_bytes=120_000)
     assert path.stat().st_size <= 120_000 and width < 300
 
+def test_save_animation_passes_max_bytes_to_save_gif(tmp_path):
+    frames = _noise_frames(count=3, size=(300, 200))
+    capped = tmp_path / "capped.gif"
+    save_animation(frames, capped, max_bytes=120_000)
+    assert capped.stat().st_size <= 120_000
+
+    default_anim = tmp_path / "default.gif"
+    direct = tmp_path / "direct.gif"
+    explicit = tmp_path / "explicit.gif"
+    save_animation(frames, default_anim)
+    save_gif(frames, direct)
+    save_animation(frames, explicit, max_bytes=GIF_MAX_BYTES)
+    assert default_anim.read_bytes() == direct.read_bytes() == explicit.read_bytes()
+
+    webp = tmp_path / "t.webp"
+    save_animation(frames, webp, max_bytes=120_000)
+    assert webp.stat().st_size > 0
 
 def test_mp4_and_webp_are_written(tmp_path):
     frames = _noise_frames(count=3, size=(65, 49))  # odd sizes on purpose: H.264 needs even ones

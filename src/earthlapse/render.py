@@ -333,12 +333,12 @@ def save_mp4(frames: list[Image.Image], path: Path, fps: int = 30, hold_s: float
     writer.close()
 
 
-def save_animation(frames: list[Image.Image], path: Path, *, seconds: float | None = None) -> int:
+def save_animation(frames: list[Image.Image], path: Path, *, seconds: float | None = None, max_bytes: int = GIF_MAX_BYTES) -> int:
     """Write the frames in the format the file name asks for. Returns the width actually written."""
     suffix = path.suffix.lower()
     each_ms = 800 if seconds is None else round(seconds * 1000)
     if suffix == ".gif":
-        return save_gif(frames, path, each_ms=each_ms)
+        return save_gif(frames, path, max_bytes=max_bytes, each_ms=each_ms)
     if suffix == ".webp":
         save_webp(frames, path, each_ms=each_ms)
     elif suffix == ".mp4":
