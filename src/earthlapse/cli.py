@@ -89,6 +89,9 @@ def build_parser() -> argparse.ArgumentParser:
     t.add_argument("--seconds", type=float, help="seconds per year, with an extra pause on the last year")
     t.add_argument("--frames-dir", type=_path, help="also save every year as a full-size PNG in this folder")
     t.add_argument(
+        "--geotiff-dir", type=_path, help="also save every year as a full-size GeoTIFF without labels in this folder"
+    )
+    t.add_argument(
         "--sheet", type=_path, metavar="FILE", help="also save every year side by side in one .jpg or .png (for AI agents)"
     )
     t.add_argument(
@@ -167,6 +170,7 @@ def run_timelapse(args: argparse.Namespace) -> int:
             max_bytes=max_bytes,
             max_passes=args.max_passes,
             frames_dir=args.frames_dir,
+            geotiff_dir=args.geotiff_dir,
             water=args.water,
             watermark=args.watermark,
         )
