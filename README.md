@@ -159,7 +159,7 @@ The first run downloads about 15 MB per year shown, only the parts of each file 
 
 Run `earthlapse cache` to see the folder and how much space the downloads use. `earthlapse cache --clear` removes only files that earthlapse put there and reports the space freed.
 
-<a id="newest-version"></a>`--max-mb`, `--seconds` and `earthlapse cache` came after 0.1.6. Until the next release, run them from the newest code:
+<a id="newest-version"></a>`--max-mb`, `--seconds`, `--geotiff-dir` and `earthlapse cache` came after 0.1.6. Until the next release, run them from the newest code:
 
 ```sh
 uvx --from git+https://github.com/supremeinferno/earthlapse earthlapse cache
