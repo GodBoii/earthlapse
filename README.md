@@ -148,7 +148,7 @@ earthlapse timelapse "Lake Mead" --geotiff-dir years              # one map per 
 | `--center`, `--bbox` | The area as a point, `LAT,LON` (with `--size`), or as an exact box in degrees, `W,S,E,N`. A name given as well isn't looked up: it only becomes the title. |
 | `--from`, `--to` | Years to show. Default: 2017 to the last year whose months are over. |
 | `--months` | Months of each year to use, like `1-3` or `jan-mar`. Default: the three clearest months in a row, judged from last year's passes over the middle of the area. Far from the equator it avoids winter snow and long shadows. |
-| `--size` | Side of the square area, like `8km`. Default: fits the place's outline, between 4 and 25 km, or 6 km around `--center`. |
+| `--size` | Side of the square area, like `8km`. Default: fits the place's outline, between 4 and 25 km, or 6 km around `--center`. At most 192 km. |
 | `--out` | `.gif` (default, kept under 3 MB), `.webp` (full size, small) or `.mp4` (crossfades, for social media). |
 | `--width` | Width of the animation in pixels. Default: 720. |
 | `--max-mb` | Biggest size allowed for a GIF, in MB (1,000,000 bytes). Default: 3. GIF only (errors with .webp or .mp4). New, [not in 0.1.6](#newest-version). |
