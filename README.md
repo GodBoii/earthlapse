@@ -166,7 +166,7 @@ The first run downloads about 15 MB per year shown, only the parts of each file 
 
 Run `earthlapse cache` to see the folder and how much space the downloads use. `earthlapse cache --clear` removes only files that earthlapse put there and reports the space freed.
 
-<a id="newest-version"></a>`--max-mb`, `--seconds`, `--geotiff-dir` and `earthlapse cache` came after 0.1.6. Until the next release, run them from the newest code:
+<a id="newest-version"></a>`--max-mb`, `--seconds`, `--geotiff-dir`, `earthlapse cache` and the MCP server's care with files that exist already came after 0.1.6. Until the next release, run them from the newest code:
 
 ```sh
 uvx --from git+https://github.com/supremeinferno/earthlapse earthlapse cache
@@ -230,7 +230,7 @@ Cursor, Claude Desktop and other apps, in their MCP settings:
 
 If an app can't find the command, use the full path that `which earthlapse` prints. earthlapse is also in the [official MCP registry](https://registry.modelcontextprotocol.io/), as `io.github.supremeinferno/earthlapse`.
 
-- Animations are saved in `~/earthlapse`, or in the folder named by `$EARTHLAPSE_OUT`, not in your project, unless the agent names a full path.
+- Animations are saved in `~/earthlapse`, or in the folder named by `$EARTHLAPSE_OUT`, not in your project, unless the agent names a full path. Outside that folder, an agent can't write over a file that earthlapse didn't make (new, [not in 0.1.6](#newest-version)).
 - A place that hasn't been fetched before takes a minute or more, and some agents stop waiting for a tool after about a minute. So earthlapse answers within 40 seconds with "still working", and the agent calls again. The download carries on in between and nothing is fetched twice. If your agent waits longer (Claude Code's `MCP_TOOL_TIMEOUT`, Codex's `tool_timeout_sec`), set `EARTHLAPSE_MCP_WAIT` to a higher number of seconds to get the result in one call.
 
 ### The agent skill
