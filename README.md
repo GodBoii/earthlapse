@@ -30,7 +30,12 @@ It is free and open source, with no account and no API key. The pictures come fr
 
 [![From the satellite's picture of La Palma down to photos from a plane: a village in 2021, and lava in its place in 2024](https://github.com/supremeinferno/earthlapse/raw/main/docs/up-close.webp)](https://supremeinferno.github.io/earthlapse/la-palma/#close)
 
-A village on La Palma in 2021, and the lava that covers it in 2024. Four places on the website have a second set of pictures from closer: press **Up close** at [La Palma](https://supremeinferno.github.io/earthlapse/la-palma/), [Stargate](https://supremeinferno.github.io/earthlapse/stargate-abilene/), [the Nile dam](https://supremeinferno.github.io/earthlapse/gerd/) or [Egypt's new capital](https://supremeinferno.github.io/earthlapse/egypt-new-capital/). The first two are photos from a plane, which Spain and the United States give away. Everywhere else, and in everything you make yourself, a pixel is 10 m at best.
+A village on La Palma in 2021, and the lava that covers it in 2024. The satellite's pixels are 10 m wide. Photos taken from a plane show cars, and some countries give theirs away.
+
+- **Any place in the United States or the Netherlands.** [Search for it](https://supremeinferno.github.io/earthlapse/), drag the frame to a building, a street or a harbour, and press it. You get about 1 km from every year there are photos of: every two or three years since about 2010 in the United States, and every year since 2016 in the Netherlands. Alaska and Hawaii have none.
+- **Four places that are ready.** Press **Up close** at [La Palma](https://supremeinferno.github.io/earthlapse/la-palma/), [Stargate](https://supremeinferno.github.io/earthlapse/stargate-abilene/), [the Nile dam](https://supremeinferno.github.io/earthlapse/gerd/) or [Egypt's new capital](https://supremeinferno.github.io/earthlapse/egypt-new-capital/). The first two are photos from a plane, the others the satellite's finest.
+
+Everywhere else, and in everything you make with the program, a pixel is 10 m at best.
 
 ## In plain words
 
@@ -269,7 +274,7 @@ Images are Copernicus Sentinel-2 data from ESA, served free by Element 84's Eart
 
 Place names are looked up with Nominatim, OpenStreetMap's free search server (© OpenStreetMap contributors). Its [usage policy](https://operations.osmfoundation.org/policies/nominatim/) allows at most one search a second for everyone using earthlapse together, so earthlapse remembers each answer and asks about a name only once on each computer. If the server turns earthlapse away, give the area with `--center` or `--bbox`, which needs no search, or set `EARTHLAPSE_NOMINATIM_URL` to the search address of another Nominatim server. The website suggests cities from a list of its own, made from [GeoNames](https://www.geonames.org) (CC BY 4.0) and Wikidata, so finding a city there takes no search.
 
-The photos from a plane that the website shows [up close](#up-close) are Spain's [PNOA](https://pnoa.ign.es/) (CC BY 4.0 scne.es) and the United States' [NAIP](https://catalog.data.gov/dataset/national-agriculture-imagery-program-naip-imagery) (USDA, public domain), cut out and made smaller.
+The photos from a plane that the website shows [up close](#up-close) are Spain's [PNOA](https://pnoa.ign.es/) (CC BY 4.0 scne.es), the Netherlands' [Beeldmateriaal.nl](https://www.beeldmateriaal.nl/) (CC BY 4.0, served by [PDOK](https://www.pdok.nl/)) and the United States' [NAIP](https://catalog.data.gov/dataset/national-agriculture-imagery-program-naip-imagery) (USDA, public domain), cut out and made smaller.
 
 On the website, the pictures of a place you search for are cut out of the same Copernicus data by [Microsoft's Planetary Computer](https://planetarycomputer.microsoft.com/), and your browser makes the timelapse and the video from them. The link to the place's Wikipedia article comes from [Wikidata](https://www.wikidata.org/).
 

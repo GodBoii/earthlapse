@@ -254,8 +254,9 @@ def test_the_websites_search_is_there_and_agrees_with_the_program():
     # Whoever hears of a search is named at the foot of the page, and about/ says what each of them gets and links to it.
     foot = (web.PAGE / "index.html").read_text("utf-8").partition("<footer>")[2]
     more = (SITE / "pages" / "about.html").read_text("utf-8").partition('id="searches"')[2].partition("</dl>")[0]
-    hosts = re.findall(r'^const \w+ = "https://([^/"]+)', code, re.M)
-    assert len(hosts) == 5 and not [host for host in hosts if ".".join(host.split(".")[-2:]) not in more]
+    photos = (SITE / data["search"]).with_name("photos.js").read_text("utf-8")  # page.js finds it beside the search
+    hosts = re.findall(r'^const \w+ = "https://([^/"]+)', code + photos, re.M)
+    assert len(hosts) == 8 and not [host for host in hosts if ".".join(host.split(".")[-2:]) not in more]
     assert not [host for host in hosts if host.split(".")[-2] not in foot.lower()] and 'href="./about/#searches"' in foot
 
     workflow = (SITE.parent / ".github" / "workflows" / "website.yml").read_text("utf-8")

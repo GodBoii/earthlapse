@@ -123,6 +123,12 @@ progress::-moz-progress-bar { background: var(--accent); }
 .spot { position: absolute; padding: 0; background: none; border: 2px solid #ffffff; border-radius: 6px; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.55), inset 0 0 0 1px rgb(0 0 0 / 0.55); transition: background 0.2s; }
 .spot:hover { background: rgb(255 255 255 / 0.22); }
 .spot span { position: absolute; left: 50%; top: calc(100% + 7px); transform: translateX(-50%); padding: 3px 9px 4px; font-size: 13px; font-weight: 600; line-height: 1.3; white-space: nowrap; color: #ffffff; background: rgb(0 0 0 / 0.72); border-radius: 6px; }
+.spot.moves { cursor: grab; touch-action: none; }
+.spot.moves:active { cursor: grabbing; }
+.spot.moves::before { content: ""; position: absolute; inset: 50%; width: max(100%, 48px); height: max(100%, 48px); transform: translate(-50%, -50%); } /* a small one is as easy to take hold of */
+.spot.low span { top: auto; bottom: calc(100% + 7px); }
+.spot.left span { left: -2px; transform: none; }
+.spot.right span { left: auto; right: -2px; transform: none; }
 .dive { position: absolute; inset: 0; transform-origin: 0 0; will-change: transform; }
 .dive img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 

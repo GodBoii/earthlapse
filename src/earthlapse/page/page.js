@@ -25,6 +25,9 @@ let globeFile = "";  // only the website has a globe to pick a place from: its s
 let globe = null;    // that globe, once it was needed
 let searchFile = ""; // and it makes new timelapses with its site/search/worker.js
 let search = null;   // the one it is making: { worker, found, linked }
+let photosFile = ""; // and it gets photos from a plane for them with the site/search/photos.js beside it
+let photos = null;   // those of the place on screen: { place, worker, part, at, asked, going }
+let aim = null;      // the part of it that a link leads to: { link, at }
 let videoFile = "";  // and it saves videos with its site/video/video.js, where the browser can make them
 let video = null;    // the one of the place on screen, being made or finished: { stop, file }
 
@@ -81,6 +84,7 @@ function show(place, focus, close) {
   setMode("years");
   offerClose(place);
   look(close && place.close ? place.close : place, 0);
+  offerPhotos(place);
   if (!search) nameTab();
   if (focus) {
     $("title").focus({ preventScroll: true });
@@ -153,9 +157,112 @@ function whenOf(set, y) {
 function offerClose({ close }) {
   if (!$("closer")) return; // for ten minutes after an update the page may still be the one from before
   $("closer").hidden = !close;
-  if (!close) return;
-  const [left, top, width, height] = close.box.map((part) => `${100 * part}%`);
-  Object.assign($("spot").style, { left, top, width, height });
+  $("spot").classList.remove("moves");
+  say($("spot"), "Up close");
+  if (close) frameAt(close.box);
+}
+
+function frameAt([left, top, width, height]) {
+  Object.assign($("spot").style, { left: `${100 * left}%`, top: `${100 * top}%`, width: `${100 * width}%`, height: `${100 * height}%` });
+  $("spot").classList.toggle("low", top + height > 0.88); // then its words go above it
+  $("spot").classList.toggle("left", left + width / 2 < 0.25);
+  $("spot").classList.toggle("right", left + width / 2 > 0.75);
+}
+
+// Some countries give away the photos they take from planes. For a place there that somebody searched for, another worker
+// gets those of any part of it: the frame can be moved, by dragging it or with the arrow keys.
+function offerPhotos(place) {
+  dropPhotos();
+  if (!photosFile || !place.searched || !$("closer")) return;
+  const wanted = aim && aim.link === place.link && aim.at;
+  aim = null;
+  let worker;
+  try { worker = new Worker(photosFile); } catch { return; }
+  const mine = photos = { place, worker, part: 0, at: null, asked: false, going: false };
+  worker.onmessage = ({ data }) => {
+    if (photos !== mine) return;
+    if (data.part) {
+      mine.part = data.part;
+      $("closer").hidden = false;
+      $("spot").classList.add("moves");
+      $("spot").hidden = $("pictures").hidden || seen !== place;
+      aimAt(wanted || (place.close ? place.close.at : [0.5, 0.5]));
+      if (place.close) return;
+      say($("spot"), "Drag, then press");
+      if (wanted) getPhotos();
+    } else if (String(data.close ? data.close.at : data.at) !== String(mine.at)) {
+      return; // of where the frame was before
+    } else if (data.close) {
+      mine.asked = false;
+      place.close = data.close;
+      say($("spot"), "Up close");
+      text("detail", detail(place));
+      if (!data.close.lost) keepAgain(place);
+      if (mine.going && seen === place) dive();
+    } else if (data.none) {
+      mine.asked = mine.going = false;
+      say($("spot"), data.none);
+    } else {
+      say($("spot"), data.got ? `Getting photos, ${data.got} of ${data.of}` : "Getting photos…");
+    }
+  };
+  worker.postMessage({ center: place.center, across: 1000 * place.size_km[0], sure: Boolean(place.close) });
+}
+
+function dropPhotos() {
+  if (photos) photos.worker.terminate();
+  photos = null;
+}
+
+// Puts the frame there: its middle, in parts of the picture from the left and from the top.
+function aimAt(middle) {
+  const { place, part } = photos, at = middle.map((one) => Number(Math.min(1 - part / 2, Math.max(part / 2, one)).toFixed(3)));
+  if (String(at) !== String(photos.at)) Object.assign(photos, { at, asked: false, going: false });
+  if (place.close && String(place.close.at) !== String(at)) delete place.close; // those photos are of another part
+  frameAt([at[0] - part / 2, at[1] - part / 2, part, part]);
+}
+
+function getPhotos() {
+  photos.going = true;
+  if (photos.asked) return; // they are on their way
+  photos.asked = true;
+  say($("spot"), "Getting photos…");
+  photos.worker.postMessage({ at: photos.at });
+}
+
+function goCloser() {
+  if (shown.close || !photos) return dive();
+  if ($("pictures").hidden) { // from before and after: the frame is on the picture of a year
+    at = Number($("year-b").value);
+    setMode("years");
+  }
+  getPhotos();
+}
+
+let drag = null, dragged = false;
+if ($("spot")) {
+  $("spot").addEventListener("pointerdown", (event) => {
+    dragged = false;
+    if (!photos || !photos.part || event.button) return;
+    drag = { x: event.clientX, y: event.clientY, at: photos.at };
+    $("spot").setPointerCapture(event.pointerId);
+  });
+  $("spot").addEventListener("pointermove", (event) => {
+    if (!drag || !photos) return;
+    const [right, down] = [event.clientX - drag.x, event.clientY - drag.y], stage = $("stage-box").getBoundingClientRect();
+    if (!dragged && Math.hypot(right, down) < 6) return; // a finger is never quite still
+    dragged = true;
+    aimAt([drag.at[0] + right / stage.width, drag.at[1] + down / stage.height]);
+    say($("spot"), "Press to see it up close");
+  });
+  for (const over of ["pointerup", "pointercancel"]) $("spot").addEventListener(over, () => { drag = null; });
+  $("spot").addEventListener("keydown", (event) => {
+    const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
+    if (!step || !photos || !photos.part) return;
+    event.preventDefault();
+    aimAt(photos.at.map((one, i) => one + (step[i] * photos.part) / 4));
+    say($("spot"), "Press to see it up close");
+  });
 }
 
 // The picture for a year that the other set has: that year's or the next, since what was built or buried by then is on it.
@@ -169,7 +276,7 @@ async function dive() {
   const place = shown, inward = seen === place, to = inward ? place.close : place, index = matching(to, seen.years[at].year);
   const wide = inward ? place.years[at] : place.years[index], close = inward ? place.close.years[index] : seen.years[at];
   endDive();
-  setAddress(addressOf(place) + (inward ? "#close" : ""));
+  setAddress(addressOf(place, inward ? to : null));
   $("closer").focus({ preventScroll: true }); // the frame, if that was pressed, is about to go
   if (still.matches || !document.body.animate) return look(to, index);
 
@@ -199,7 +306,10 @@ function endDive() {
 
 for (const id of ["closer", "spot"]) {
   if (!$(id)) continue;
-  $(id).addEventListener("click", dive);
+  $(id).addEventListener("click", (event) => {
+    if (dragged && event.detail && id === "spot") return; // that was the end of moving it
+    goCloser();
+  });
   $(id).addEventListener("pointerenter", () => { // so that it is there by the time it is pressed
     if (seen === shown && shown.close) new Image().src = shown.close.years[matching(shown.close, shown.years[at].year)].picture;
   });
@@ -337,7 +447,7 @@ function setMode(mode) {
   $("pictures").hidden = $("years-controls").hidden = pair;
   $("pair").hidden = $("pair-controls").hidden = !pair;
   $("later").hidden = !pair;
-  if ($("spot")) $("spot").hidden = pair || !shown || !shown.close || seen !== shown;
+  if ($("spot")) $("spot").hidden = pair || !shown || seen !== shown || !(shown.close || (photos && photos.place === shown && photos.part));
   if (pair) drawPair(); else if (seen) go(at);
 }
 
@@ -395,7 +505,7 @@ document.addEventListener("keydown", (event) => { // anywhere but in a field or 
   event.preventDefault();
 });
 $("share").addEventListener("click", async () => {
-  const url = addressOf(shown) + (seen === shown ? "" : "#close");
+  const url = addressOf(shown, seen === shown ? null : seen);
   if (navigator.share && matchMedia("(pointer: coarse)").matches) { // a phone's own share menu
     try { await navigator.share({ title: `${shown.title}, year by year from space`, url }); } catch { /* closed without sharing */ }
     return;
@@ -598,6 +708,7 @@ async function home() {
   endDive();
   dropVideo();
   shown = seen = fresh = null;
+  dropPhotos();
   if (!search) nameTab();
   markCard(null);
   $("viewer").hidden = true;
@@ -689,8 +800,12 @@ function setView() {
 // ---- the address bar ----
 
 // The globe is at HOME. Each of the website's own places has a page there, which site/pages.py makes: HOME/the-line/. A
-// place somebody searched for has a link, HOME/#at=…, and a timelapse of the program its id, HOME/#….
-function addressOf(place) { return new URL(place.page ? `${place.id}/` : `#${place.link || place.id}`, HOME).href; }
+// place somebody searched for has a link, HOME/#at=…, and a timelapse of the program its id, HOME/#…. With `close`, its
+// pictures from up close, the address leads to those.
+function addressOf(place, close) {
+  if (place.page) return new URL(`${place.id}/${close ? "#close" : ""}`, HOME).href;
+  return new URL(`#${close && place.link ? linkTo(readLink(place.link), close.at) : place.link || place.id}`, HOME).href;
+}
 
 function isOwn(place) { return Boolean(place.searched && !place.link); } // somebody's own location: no address leads to it
 
@@ -716,10 +831,26 @@ function atAddress() {
 }
 
 function openPlace(place) {
+  if (!place.page && place.link) return openAgain(place, readLink(asked()));
   const close = Boolean(place.close && $("closer") && closeAsked());
   if (place.page) setAddress(addressOf(place) + (close ? "#close" : "")); // it may have been an old link, HOME/#the-line, or one that an app added to
   if (place !== shown) show(place, false, close);
   else if (close !== (seen !== place)) dive();
+}
+
+// The same for a place that somebody searched for, whose link may lead to a part of it from up close.
+function openAgain(place, { close }) {
+  const there = Boolean(place.close) && String(close) === String(place.close.at);
+  if (place !== shown) {
+    aim = close && !there ? { link: place.link, at: close } : null;
+    return show(place, false, there);
+  }
+  if (close ? there && seen !== place : seen === place) return; // it is on screen
+  if (!close || there) return dive();
+  if (seen !== place) look(place, at);
+  if (!photos || !photos.part) return;
+  aimAt(close);
+  getPhotos();
 }
 
 // The tab's title: how far the work is, what has just been made, or the place whose page is open.
@@ -736,11 +867,12 @@ function nameTab(job) {
 const POINT = /^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/;
 const FIRST_YEAR = 2017;
 
-function linkTo({ place, size, months, from, to, title, wiki }) {
+function linkTo({ place, size, months, from, to, title, wiki }, close) {
   const link = new URLSearchParams({ at: place.replace(" ", ""), size: parseFloat(size), months });
   if (from !== FIRST_YEAR) link.set("from", from);
   if (to) link.set("to", to);
   if (wiki) link.set("wiki", wiki);
+  if (close) link.set("close", close); // the middle of a part that is seen from up close, in parts of the picture
   if (title !== place) link.set("place", title);
   return link.toString().replaceAll("%2C", ",");
 }
@@ -766,6 +898,7 @@ function readLink(address) {
     from,
     to: year("to", from, null),
     wiki: (/^Q[1-9]\d{0,11}$/.exec(link.get("wiki")) || [null])[0],
+    close: /^[01](\.\d+)?,[01](\.\d+)?$/.test(link.get("close")) ? link.get("close").split(",").map(Number) : null,
     linked: true,
   };
 }
@@ -786,6 +919,11 @@ async function keep(place) {
     await kept.put(keptAs(place.link), new Response(JSON.stringify({ place, until }), { headers: { until } }));
     for (const old of (await kept.keys()).slice(0, -KEPT_MOST)) await kept.delete(old);
   } catch { /* a private window may refuse, or there is no room: then it is made again */ }
+}
+
+// With the photos that have come for it since.
+async function keepAgain({ ground, ...place }) {
+  if (place.link && await recall(place.link)) keep(place);
 }
 
 async function recall(link) {
@@ -836,15 +974,16 @@ clearRecent.addEventListener("click", async (event) => {
 
 async function openLink(order) {
   const link = linkTo(order);
-  setAddress(addressOf({ link })); // as Share writes it, whatever an app has made of it
+  setAddress(addressOf({ link }, order.close && { at: order.close })); // as Share writes it, whatever an app has made of it
   const { href } = location, kept = await recall(link);
   if (location.href !== href) return; // it is another one's turn by now
   endSearch();
   problem("");
   if (kept) {
     list(kept);
-    return show(kept, false);
+    return openAgain(kept, order);
   }
+  aim = order.close && { link, at: order.close };
   if (globeFile) home(); // it loads while the timelapse is being made
   working({ stage: "starting", percent: 0 });
   const mine = looking = { linked: true };
@@ -953,6 +1092,7 @@ function make(order) {
       if (used && !order.private) { // for ten minutes after an update the worker may still be the one from before, without it
         place.link = linkTo(readLink(linkTo({ ...order, ...used, title: place.title })));
         if (!lost) keep(place);
+        if (order.linked && aim) aim.link = place.link; // it may have named fewer things
       }
       add({ ...place, ground: mine.found.ground });
     }
@@ -1126,6 +1266,7 @@ async function start() {
   website = !data.app;
   places = website ? data.places : [...data.places].reverse();
   if (data.search && window.Worker && window.OffscreenCanvas) searchFile = new URL(data.search, HOME).href;
+  if (searchFile) photosFile = new URL("photos.js", searchFile).href;
   $("ask").hidden = $("osm").hidden = !data.app && !searchFile;
   $("hello").hidden = data.app;
   if ($("all")) $("all").hidden = data.app;
