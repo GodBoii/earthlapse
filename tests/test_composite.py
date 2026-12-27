@@ -14,6 +14,7 @@ from earthlapse.composite import (
     GDAL_OPTIONS,
     choose_passes,
     coarsen,
+    green_view,
     ground_mask,
     lost_colour,
     median_composite,
@@ -169,6 +170,50 @@ def test_no_data_stays_black_and_counts_as_empty():
     composite = median_composite([picture], [np.ones((2, 2), bool)])
     assert composite.image[:, 1, 1].tolist() == [0, 0, 0]
     assert composite.empty == 0.25
+
+
+@pytest.mark.parametrize("offset", [0, 1000])
+def test_green_cutoff_is_inclusive_and_independent_of_the_files_offset(offset):
+    red = np.full((12, 12), 700, np.uint16)
+    nir = np.full_like(red, 1300)  # (1300 - 700) / (1300 + 700) = 0.30
+    nir[0, 0] -= 1
+    visual = np.full_like(red, 72, np.uint8)
+    bands = np.stack([red, nir]) + offset
+    bands[0, 0, 1] = 0  # missing red
+    bands[:, 0, 2] = offset  # raw zero is missing, a nonzero reading corrected to zero is still seen
+    seen, green = green_view(bands, visual)
+    assert seen[0, :4].tolist() == [True, False, offset != 0, True]
+    assert green[0, :4].tolist() == [False, False, False, True]
+
+
+@pytest.mark.parametrize("offset", [0, 1000])
+def test_dark_water_is_seen_but_a_high_ratio_alone_does_not_make_it_green(offset):
+    # Most of the tile matches its visual red, so the offset can be settled.
+    bands = np.full((2, 12, 12), 700 + offset, np.uint16)
+    bands[0, 0, :3] = np.array([10, 150, 150]) + offset
+    bands[1, 0, :3] = np.array([40, 299, 300]) + offset
+    bands[1, 0, 3] = 0  # missing near-infrared, not a dark reading
+    seen, green = green_view(bands, np.full((12, 12), 72, np.uint8))
+    assert seen[0, :4].tolist() == [True, True, True, False]
+    assert green[0, :4].tolist() == [False, False, True, False]
+
+
+def test_green_counts_nonzero_readings_below_the_offset_as_seen():
+    bands = np.full((2, 12, 12), 1700, np.uint16)
+    bands[0, 0, :3] = [980, 970, 1020]
+    bands[1, 0, :3] = [995, 1300, 999]
+    seen, green = green_view(bands, np.full((12, 12), 72, np.uint8))
+    assert seen[0, :3].all()
+    assert green[0, :3].tolist() == [False, True, False]
+
+
+def test_green_does_not_guess_an_offset_from_clipped_or_inconsistent_red():
+    bands = np.array([[[3000, 3000, 3000]], [[3500, 5100, 6500]]], np.uint16)
+    # The middle pixel crosses the cutoff when 1000 is removed. The others agree.
+    for visual in (255, 150):
+        seen, green = green_view(np.repeat(bands, 100, axis=1), np.full((100, 3), visual, np.uint8))
+        assert seen[0].tolist() == [True, False, True]
+        assert green[0].tolist() == [False, False, True]
 
 
 def test_water_is_greener_than_near_infrared_whatever_offset_the_files_add():
