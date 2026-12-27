@@ -70,6 +70,8 @@ earthlapse timelapse "Gigafactory Berlin-Brandenburg" --from 2018
 
 </details>
 
+Prefer a notebook? [Open the example in Google Colab](https://colab.research.google.com/github/supremeinferno/earthlapse/blob/main/examples/earthlapse.ipynb): it makes a timelapse and a chart of a lake's water, with nothing to install on your computer.
+
 ## Install
 
 You need Python 3.11 or newer.
