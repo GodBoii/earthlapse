@@ -67,6 +67,7 @@ def test_make_a_timelapse_and_compare_its_years(tab):
     year = browser_tab.get_by_role("slider", name="Year", exact=True)
     expect(year).to_have_attribute("aria-valuetext", "2024")
     expect(browser_tab.locator("#save-picture")).to_be_hidden()  # the local app has its own Download link
+    expect(browser_tab.locator("#thanks")).to_be_hidden()  # only the website asks for a star
     browser_tab.wait_for_function("() => document.querySelector('#pictures img')?.naturalWidth > 0")
     year.press("End")
     expect(year).to_have_attribute("aria-valuetext", "2026")

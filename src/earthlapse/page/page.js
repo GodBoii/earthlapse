@@ -72,6 +72,7 @@ function show(place, focus, close) {
   }
   offerProfile();
   offerNext(place);
+  thanks.hidden = !website || place !== fresh;
   tellHistory(place);
   text("command", place.command || "");
 
@@ -617,6 +618,7 @@ saveVideo.addEventListener("click", async () => {
   const menu = !isOwn(place) && matchMedia("(pointer: coarse)").matches && navigator.canShare && navigator.canShare({ files: [mine.file] });
   if (!menu) return download(mine.file);
   shareVideo.hidden = false;
+  thanks.hidden = !website;
   noteVideo(`The video is ready, ${megabytes(mine.file)}.`);
 });
 
@@ -632,6 +634,7 @@ function download(file) {
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(link.href), 60000); // once it has been read
+  thanks.hidden = !website;
   noteVideo(`Your browser is saving ${file.name}, ${megabytes(file)}.`);
 }
 
@@ -646,6 +649,13 @@ function fileName(place, set, year) {
 }
 
 // ---- more to do with it, on the website ----
+
+// One quiet line below the buttons, for somebody who has just made a timelapse or saved a video or picture.
+const thanks = extra("p", "thanks", "help", "");
+thanks.append("Free and open source. If you like it, ", Object.assign(document.createElement("a"), {
+  href: "https://github.com/supremeinferno/earthlapse", target: "_blank", rel: "noopener", textContent: "star it on GitHub",
+}), ".");
+$("share").parentElement.after(thanks);
 
 // Another page there, profile/, puts the timelapse on somebody's GitHub profile.
 function offerProfile() {
