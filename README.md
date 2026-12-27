@@ -97,7 +97,8 @@ earthlapse web        # or, without installing: uvx earthlapse@latest web
 This opens a page on your own computer where you type a place, watch the download, step through the years, drag a line between any two of them, and download the MP4, GIF or WebP.
 
 By default, only this computer can reach the page. To serve it on a trusted
-home network, use the server's IPv4 address and the name you type in your browser.
+home network, use the server's IPv4 address and the name you type in your browser
+(new, [not in 0.1.6](#newest-version)).
 For example, if `nas.local` points to `192.168.1.20`, run
 
 ```sh
@@ -170,7 +171,7 @@ earthlapse timelapse "Lake Mead" --geotiff-dir years              # one map per 
 | `--sheet` | Also save every year side by side in one picture (`.jpg` or `.png`). |
 | `--no-watermark` | Leave out the small "earthlapse" at the right of the bar above each picture. The data credit stays. |
 | `--water` | Also measure the open water in the area each year, in km². Downloads two more bands per pass, about a third more for an 8 km area. See [Water](#water). |
-| `--green` | Estimate green vegetation in the box each year, in km². Reads the red and near-infrared bands. See [Green vegetation](#green-vegetation). |
+| `--green` | Estimate green vegetation in the box each year, in km². Reads the red and near-infrared bands. See [Green vegetation](#green-vegetation). New, [not in 0.1.6](#newest-version). |
 | `--max-passes` | Most passes blended per year (default 6). A big area can get a few more, for parts that no chosen pass covers at all, such as a strip only a neighbouring tile reaches. |
 | `--quiet` | Print only the path of the finished file, for use in scripts. |
 | `--no-cache` | Download everything again and keep no copy. |
@@ -179,7 +180,7 @@ The first run downloads about 15 MB per year shown, only the parts of each file 
 
 Run `earthlapse cache` to see the folder and how much space the downloads use. `earthlapse cache --clear` removes only files that earthlapse put there and reports the space freed.
 
-<a id="newest-version"></a>`--max-mb`, `--seconds`, `--geotiff-dir`, `earthlapse cache` and the MCP server's care with files that exist already came after 0.1.6. Until the next release, run them from the newest code:
+<a id="newest-version"></a>`--green`, `--max-mb`, `--seconds`, `--geotiff-dir`, `earthlapse cache`, `earthlapse web --host` and the MCP server's care with files that exist already came after 0.1.6. Until the next release, run them from the newest code:
 
 ```sh
 uvx --from git+https://github.com/supremeinferno/earthlapse earthlapse cache
