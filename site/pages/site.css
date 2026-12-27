@@ -89,11 +89,11 @@ footer a, .article, .history p a { color: var(--soft); text-decoration-color: cu
 [data-view="place"] .modes button[aria-pressed="true"] { color: var(--ink); background: var(--card); box-shadow: 0 1px 3px rgb(0 0 0 / 0.18); }
 [data-view="place"] .closer { border-radius: 12px; }
 /* what to do with it: one quiet row, each with an icon */
-[data-view="place"] .actions { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0; padding: 4px; border: 1px solid var(--line); border-radius: 14px; }
-[data-view="place"] .actions .plain { flex-direction: column; gap: 4px; min-height: 62px; padding: 6px 4px; font-size: 13px; line-height: 1.25; text-align: center; background: none; border: 0; border-radius: 10px; }
+[data-view="place"] .actions { gap: 0; padding: 4px; border: 1px solid var(--line); border-radius: 14px; }
+[data-view="place"] .actions .plain { flex: 1 1 0; min-width: 0; flex-direction: column; gap: 4px; min-height: 62px; padding: 6px 4px; font-size: 13px; line-height: 1.25; text-align: center; background: none; border: 0; border-radius: 10px; }
 [data-view="place"] .actions .plain:hover { background: var(--around); }
 [data-view="place"] .actions .plain svg { width: 22px; height: 22px; margin: 0; }
-[data-view="place"] .actions .help { grid-row: 2; grid-column: 1 / -1; padding: 4px 8px 8px; }
+[data-view="place"] .actions .help { order: 1; padding: 4px 8px 8px; } /* below all the buttons */
 [data-view="place"] .stage { border-radius: 12px; }
 [data-view="place"] .code code { white-space: pre-wrap; overflow-wrap: anywhere; }
 .next { display: flex; align-items: center; gap: 14px; margin-top: 18px; padding: 10px; color: var(--ink); text-decoration: none; border: 1px solid var(--line); border-radius: 12px; }
