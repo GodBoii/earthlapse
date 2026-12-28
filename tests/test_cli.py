@@ -351,6 +351,17 @@ def test_a_forgotten_center_is_still_noticed(capsys):
     assert "--center: expected one argument" in capsys.readouterr().err
 
 
+def test_a_name_the_pictures_cant_show_is_said_before_the_downloads(tmp_path):
+    def plan(name):
+        said = []
+        made = pipeline.make_plan(name, "19.07,72.87", None, "6km", 2024, 2025, "1-3", Cache(tmp_path), said.append)
+        return made.notes, said
+
+    notes, said = plan("Mumbai मुंबई")
+    assert len(notes) == 1 and "can't show" in notes[0] and "म" in notes[0] and notes[0] in said
+    assert plan("São Paulo")[0] == []
+
+
 def test_a_refused_place_search_points_to_center_and_bbox(monkeypatch, capsys):
     def refused(*args, **kwargs):
         raise PlaceSearchFailed("OpenStreetMap's place search turned the request away (HTTP 403 Forbidden).")

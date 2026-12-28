@@ -4,6 +4,7 @@ and the credit line the Copernicus licence asks for."""
 from __future__ import annotations
 
 import math
+import unicodedata
 from pathlib import Path
 
 import numpy as np
@@ -22,6 +23,7 @@ MAX_SIDE_PX = 16_383  # the longest side a WebP can have
 GIF_MIN_WIDTH = 120  # narrower than this a GIF is no use, so it stops shrinking even if still too big
 HAZE_MAX = 50  # in a desert, the most of the years' shared dark level taken for haze: see `haze_offsets`
 BAR = (20, 20, 20)  # the bars above and below a frame that hold its labels
+TITLE_FONT = Path(__file__).parent / "fonts" / "Inter.ttf"  # for names like São Paulo; licence and origin beside it
 
 
 def dark_level(image: np.ndarray, low: float = 0.5) -> np.ndarray:
@@ -113,6 +115,39 @@ def _font(size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
         return ImageFont.load_default()
 
 
+def _missing(font: ImageFont.FreeTypeFont | ImageFont.ImageFont, text: str) -> str:
+    """The characters of `text` that `font` doesn't have. It draws the same box for each of them."""
+    if not isinstance(font, ImageFont.FreeTypeFont):  # the bitmap font of a Pillow without FreeType
+        return ""
+    box = font.getmask("\U0010ffff")  # no font has this one: it is set aside as "not a character"
+    drawn = ((c, font.getmask(c)) for c in dict.fromkeys(text))
+    return "".join(c for c, mask in drawn if mask.size == box.size and bytes(mask) == bytes(box))
+
+
+def _title_text(title: str) -> str:
+    # One character for a letter and its accent, not two; and the built-in font has no en dash.
+    return unicodedata.normalize("NFC", title).replace("–", "-")
+
+
+def _title_font(text: str, size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
+    """The built-in font, unless it lacks a letter of `text` (São Paulo): then Inter."""
+    lacking = _missing(_font(20), text)  # not at `size`: a few pixels high, a letter can look like the box
+    return ImageFont.truetype(str(TITLE_FONT), size) if lacking else _font(size)
+
+
+def cant_draw(title: str) -> str:
+    """The letters of a place's name that the pictures can only show as boxes."""
+    text = _title_text(title)
+    return _missing(_title_font(text, 20), text)
+
+
+def _write_title(draw: ImageDraw.ImageDraw, x: int, y: int, title: str, size: int) -> None:
+    text = _title_text(title)
+    font = _title_font(text, size)
+    y += _ascent(_font(size)) - _ascent(font)  # the same baseline in both fonts
+    draw.text((x, y), text, font=font, fill="white")
+
+
 def _ascent(font: ImageFont.FreeTypeFont | ImageFont.ImageFont) -> int:
     """Height from the top of a line of text to its baseline."""
     try:
@@ -174,8 +209,8 @@ def annotate(
     draw = ImageDraw.Draw(image)
     pad = round(14 * s)
 
-    title_font, year_font, period_font, small = _font(round(20 * s)), _font(round(50 * s)), _font(round(20 * s)), _font(round(13 * s))
-    draw.text((pad, pad), title[:48], font=title_font, fill="white")
+    year_font, period_font, small = _font(round(50 * s)), _font(round(20 * s)), _font(round(13 * s))
+    _write_title(draw, pad, pad, title[:48], round(20 * s))
     year_y = pad + round(24 * s)
     draw.text((pad, year_y), str(year), font=year_font, fill="white")
     year_width = draw.textlength(str(year), font=year_font)
@@ -235,7 +270,7 @@ def contact_sheet(
     size = (cols * tile_w + gap * (cols - 1), header + rows * (strip + tile_h) + gap * (rows - 1) + footer)
     sheet = Image.new("RGB", size, BAR)
     draw = ImageDraw.Draw(sheet)
-    draw.text((8, 7), title.replace("–", "-"), font=_font(17), fill=(255, 255, 255))
+    _write_title(draw, 8, 7, title, 17)
     for i, (rgb, year) in enumerate(zip(pictures, years)):
         x, y = (i % cols) * (tile_w + gap), header + (i // cols) * (strip + tile_h + gap)
         draw.text((x + 4, y + 2), str(year), font=year_font, fill=(255, 255, 255))

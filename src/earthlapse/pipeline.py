@@ -30,6 +30,7 @@ from .render import (
     MAX_SIDE_PX,
     annotate,
     apply_stretch,
+    cant_draw,
     contact_sheet,
     label_bars,
     remove_haze,
@@ -137,6 +138,11 @@ def make_plan(
     auto = chosen is None
 
     area, notes = resolve_area(place, center, bbox, size, cache)
+    if boxes := cant_draw(area.label):
+        notes.append(
+            f"the saved pictures can't show these letters of the name, and have boxes instead: {boxes} "
+            "(names in Latin, Greek and Cyrillic letters work)"
+        )
     for note in notes:
         log(note)
     grid = make_grid(area)

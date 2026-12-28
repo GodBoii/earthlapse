@@ -1,12 +1,16 @@
+import unicodedata
+
 import numpy as np
 import pytest
 from PIL import Image
 
+import earthlapse.render as render
 from earthlapse.render import (
     ATTRIBUTION,
     BAR,
     GIF_MAX_BYTES,
     annotate,
+    cant_draw,
     contact_sheet,
     apply_stretch,
     frame_durations,
@@ -130,6 +134,35 @@ def test_the_name_is_left_out_rather_than_crowd_the_months():
     months = "Jan–Mar, " * 8  # runs to the edge of the frame
     on = annotate(picture, "Somewhere", 2021, months, 10.0)
     assert np.array_equal(np.asarray(on), np.asarray(annotate(picture, "Somewhere", 2021, months, 10.0, watermark=False)))
+
+
+def _bar(title, width=720):
+    """The bar above a frame, where the name goes."""
+    return np.asarray(annotate(np.full((60, width, 3), 80, np.uint8), title, 2021, "Jan–Mar", 10.0))[: label_bars(width)[0]]
+
+
+@pytest.mark.parametrize("name", ["São Paulo", "Zürich", "Łódź", "Reykjavík", "Şanlıurfa", "București", "Ấn Độ", "Åre", "Māori", "Αθήνα", "Київ"])
+def test_names_with_accents_are_written_with_their_own_letters(name):
+    assert cant_draw(name) == ""
+    boxes = "".join(c if c.isascii() else "\U0010ffff" for c in name)
+    sheet = [np.asarray(contact_sheet([np.zeros((60, 60, 3), np.uint8)] * 4, [2018, 2019, 2020, 2021], n, "credit")) for n in (name, boxes)]
+    assert not np.array_equal(_bar(name), _bar(boxes)) and not np.array_equal(*sheet)
+    for width in (360, 720, 2000):  # an accent on a capital isn't cut off at the top
+        assert (_bar(name, width)[: round(6 * width / 720)] == BAR).all()
+    assert np.array_equal(_bar(name), _bar(unicodedata.normalize("NFD", name)))  # letter and accent typed as two characters
+
+
+def test_letters_no_font_has_are_named_and_leave_boxes_not_an_empty_title():
+    assert cant_draw("São मुंबई") == "मुंबई"
+    assert not np.array_equal(_bar("मुंबई"), _bar(""))
+
+
+def test_other_names_keep_the_built_in_font(monkeypatch):
+    monkeypatch.setattr(render, "TITLE_FONT", "not read")
+    for width in (64, 720):
+        _bar("Hunga Tonga-Hunga Ha'apai “5°”", width)
+    with pytest.raises(OSError):
+        _bar("São Paulo")
 
 
 def _noise_frames(count=4, size=(64, 48)):

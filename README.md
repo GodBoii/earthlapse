@@ -329,6 +329,8 @@ On the website, the pictures of a place you search for are cut out of the same C
 
 The globe on the website is NASA's Blue Marble (NASA Earth Observatory) under the clouds of 22 September 2026, drawn with [three.js](https://threejs.org) (MIT). We acknowledge the use of imagery provided by services from NASA's Global Imagery Browse Services (GIBS), part of NASA's Earth Science Data and Information System (ESDIS).
 
+Names with accents are drawn in [Inter](https://rsms.me/inter/) (SIL Open Font License).
+
 ## Coming next
 
 - `earthlapse compare`: two years side by side, with how much area changed.
