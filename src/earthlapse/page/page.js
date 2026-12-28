@@ -25,6 +25,7 @@ let globeFile = "";  // only the website has a globe to pick a place from: its s
 let globe = null;    // that globe, once it was needed
 let searchFile = ""; // and it makes new timelapses with its site/search/worker.js
 let search = null;   // the one it is making: { worker, found, linked }
+let rest = null;     // a finished one that some pictures never came for, and the worker that can still get them: { worker, place }
 let photosFile = ""; // and it gets photos from a plane for them with the site/search/photos.js beside it
 let photos = null;   // those of the place on screen: { place, worker, part, at, asked, going }
 let aim = null;      // the part of it that a link leads to: { link, at }
@@ -59,6 +60,8 @@ function show(place, focus, close) {
   text("detail", detail(place));
   text("left-out", leftOut(place));
   $("left-out").hidden = !leftOut(place);
+  if (rest && rest.place !== place) dropRest();
+  else offerRest();
   $("stage-box").style.aspectRatio = `${width} / ${height}`;
   $("viewer").style.setProperty("--ratio", width / height); // the page keeps the whole picture on screen
 
@@ -94,7 +97,7 @@ function show(place, focus, close) {
 }
 
 // Puts a set of pictures on the stage: the place's own, or those from up close.
-function look(set, index) {
+function look(set, index, moving = true) {
   pause();
   dropVideo();
   seen = set;
@@ -138,7 +141,7 @@ function look(set, index) {
     if (seen !== set) return; // something else was opened meanwhile
     if (loaded.some((l) => l.status === "rejected")) return text("loading", "Some pictures couldn't be loaded. Reload the page to try again.");
     $("loading").hidden = true;
-    if (!still.matches && last > 0 && !$("pictures").hidden) play();
+    if (moving && !still.matches && last > 0 && !$("pictures").hidden) play();
   });
 }
 
@@ -349,6 +352,32 @@ function leftOut(place) {
   const years = place.skipped.map((s) => `${s.year} is missing: ${s.why}.`);
   const early = place.years.filter((y) => y.unfinished).map((y) => `${y.year}'s months aren't over yet.`);
   return [...years, ...early, ...place.notes].join(" ");
+}
+
+// Below the years that are missing, if their worker is still there to get them.
+const getRest = document.createElement("button");
+getRest.type = "button";
+getRest.className = "plain";
+getRest.id = "get-rest";
+$("left-out").after(getRest);
+getRest.addEventListener("click", () => {
+  if (rest.asked) return;
+  rest.asked = true;
+  offerRest();
+  rest.worker.postMessage({ again: true });
+});
+
+function offerRest() {
+  getRest.hidden = !rest;
+  if (!rest) return;
+  getRest.setAttribute("aria-disabled", String(Boolean(rest.asked)));
+  getRest.textContent = rest.asked ? `Getting them${rest.percent ? `, ${rest.percent}%` : "…"}` : rest.failed ? "They didn't come. Try again" : "Get the missing pictures";
+}
+
+function dropRest() {
+  if (rest) rest.worker.terminate();
+  rest = null;
+  offerRest();
 }
 
 function go(index) {
@@ -744,7 +773,7 @@ async function home() {
 }
 
 function withoutGlobe(from) {
-  if ((search || looking || {}).linked) $("empty").hidden = false; // no other place while a link's own is on its way
+  if (searchFile && readLink(asked())) $("empty").hidden = false; // no other place than the one the link leads to
   else show(from || places[0], false);
 }
 
@@ -1075,6 +1104,7 @@ async function follow(job) {
 // The website's way: a worker makes it here in the browser, while the globe goes to the place and waits.
 function make(order) {
   looking = null;
+  dropRest();
   let worker;
   const failed = (why) => { giveUp(); problem(why); };
   const tooOld = "This browser can't make timelapses. Try a newer one.";
@@ -1090,7 +1120,11 @@ function make(order) {
     failed(came ? tooOld : `Couldn't load the search. Check the internet connection, then ${order.linked ? "reload the page" : "try again"}.`);
   };
   worker.onmessage = ({ data }) => {
-    if (data.problem) {
+    if (rest && rest.worker === worker && !data.made) { // it gets what was missing, while the rest is on screen
+      if (data.stage) rest.percent = data.percent;
+      if (data.problem) Object.assign(rest, { asked: false, failed: true, percent: 0 });
+      offerRest();
+    } else if (data.problem) {
       giveUp();
       problem(data.problem);
     } else if (data.found) {
@@ -1104,13 +1138,18 @@ function make(order) {
       job = { ...job, ...data };
       working(job);
     } else if (data.made) {
-      const { used, lost, ...place } = data.made;
+      const { used, lost, again, ...made } = data.made, before = rest && rest.place;
       if (used && !order.private) { // for ten minutes after an update the worker may still be the one from before, without it
-        place.link = linkTo(readLink(linkTo({ ...order, ...used, title: place.title })));
-        if (!lost) keep(place);
-        if (order.linked && aim) aim.link = place.link; // it may have named fewer things
+        made.link = linkTo(readLink(linkTo({ ...order, ...used, title: made.title })));
+        if (!lost) keep(before && before.close && !before.close.lost ? { ...made, close: before.close } : made);
+        if (order.linked && aim) aim.link = made.link; // it may have named fewer things
       }
-      add({ ...place, ground: mine.found.ground });
+      const place = before || { ...made, ground: mine.found.ground };
+      rest = again ? { worker, place, failed: Boolean(before) } : null;
+      if (again && !before) working(search = null); // over, but its worker stays
+      if (before) complete(place, made);
+      else add(place);
+      if (!again) worker.terminate();
     }
   };
   if (globeFile && shown) toGlobe();
@@ -1150,6 +1189,26 @@ function add(place) {
   list(place);
   if (searchFile) choose(place);
   else show(place, true);
+}
+
+// The same timelapse with more of its pictures. Whoever is looking at it stays at the same year, and up close if they are.
+function complete(place, made) {
+  const above = shown === place && seen === place, yearAt = (index) => above && place.years[index].year;
+  const year = yearAt(at), pair = ["year-a", "year-b"].map((id) => [id, yearAt($(id).value)]);
+  const playing = timer !== 0, pressed = document.activeElement === getRest;
+  Object.assign(place, made);
+  drawCards();
+  if (shown !== place) return;
+  text("detail", detail(place));
+  text("left-out", leftOut(place));
+  $("left-out").hidden = !leftOut(place);
+  text("command", place.command || "");
+  offerRest();
+  if (pressed && getRest.hidden) $("title").focus({ preventScroll: true }); // the button is gone
+  if (!above) return;
+  look(place, matching(place, year), playing);
+  for (const [id, chosen] of pair) $(id).value = matching(place, chosen);
+  if (!$("pair").hidden) drawPair();
 }
 
 // ---- the website's list of cities ----

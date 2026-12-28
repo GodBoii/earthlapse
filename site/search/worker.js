@@ -33,11 +33,13 @@ const AROUND = 8;       // degrees to each side of a place that the globe shows 
 
 class Problem extends Error {} // something the visitor should read, in whole sentences
 
+let lacking = null; // the timelapse just made, if some of its pictures never came: `again` gets them
+
 const unreachable = (order) => new Problem(`Couldn't reach the satellite pictures. Check the internet connection, then ${order.linked ? "reload the page" : "try again"}.`);
 
 onmessage = async ({ data: order }) => {
   try {
-    postMessage({ made: await make(order) });
+    postMessage({ made: await (order.again ? again() : make(order)) });
   } catch (error) {
     postMessage({ problem: error instanceof Problem ? error.message : `Something went wrong: ${error.message}` });
   }
@@ -49,10 +51,12 @@ let busy = 0;
 const line = [];
 const pause = (ms) => new Promise((over) => { setTimeout(over, ms); });
 
-// What `url` answers, as a Blob. Three tries: a busy server says so now and then.
+// What `url` answers, as a Blob. Three tries: a busy server says so now and then. One that says nothing for all of
+// PATIENCE gets no other: the visitor has the other years to look at, and a button to ask again.
 async function get(url, options) {
   if (busy < AT_ONCE) busy++;
   else await new Promise((turn) => { line.push(turn); });
+  const began = Date.now();
   try {
     for (let go = 1; ; go++) {
       try {
@@ -61,7 +65,7 @@ async function get(url, options) {
         if (response.status < 500 && response.status !== 429) go = 3; // it won't be there later either
         throw new Error(`HTTP ${response.status}`);
       } catch (error) {
-        if (go >= 3) throw error;
+        if (go >= 3 || Date.now() - began >= PATIENCE) throw error;
         await pause(1500 * go);
       }
     }
@@ -330,7 +334,7 @@ const colours = (tile, bright) => bright
   ? `assets=B04&assets=B03&assets=B02&rescale=${tile.raised ? `1000,${1000 + RANGE}` : `0,${RANGE}`}`
   : "assets=visual&asset_bidx=visual|1,2,3";
 
-// Is this such a place? A small picture from three of the years tells: see composite.py's lost_colour.
+// Is this such a place? A small picture from three of the years tells: see composite.py's lost_colour. Null if none came.
 async function tooBright(area, tiles) {
   const lost = await Promise.all(tiles.map(async (tile) => {
     try {
@@ -343,10 +347,11 @@ async function tooBright(area, tiles) {
       }
       return there ? cut_off / there : 0;
     } catch {
-      return 0;
+      return null;
     }
   }));
-  return lost.length > 0 && middle(lost) > 0.1;
+  const told = lost.filter((part) => part !== null);
+  return told.length ? middle(told) > 0.1 : null;
 }
 
 let unpacking = Promise.resolve();
@@ -469,9 +474,13 @@ async function picture({ levels, valid }, tables, size) {
 
 // ---- all of it ----
 
-async function make(order) {
+function teller() { // tells the page how far it is, which only ever goes up
   let far = 0;
-  const tell = (stage, percent) => { far = Math.max(far, Math.min(99, Math.round(percent))); postMessage({ stage, percent: far }); };
+  return (stage, percent) => { far = Math.max(far, Math.min(99, Math.round(percent))); postMessage({ stage, percent: far }); };
+}
+
+async function make(order) {
+  const tell = teller();
   tell("finding the place", 1);
   const place = await findPlace(order);
   // Rounded before anything is made, so that the link to it and the command for the terminal show exactly the same.
@@ -493,31 +502,67 @@ async function make(order) {
   const wanted = Array.from({ length: last - order.from + 1 }, (_, i) => order.from + i);
 
   const half = Math.round(Math.min(WIDEST, side / FINEST) / 2);
-  const done = new Map(wanted.map((year) => [year, 0])); // how far each year is, from 0 to 1
+  const job = { order, place, known, wikipedia, box, side, half, months, wanted, found: new Map(), results: new Map(), brightness: null };
+  await fill(job, wanted, tell);
+  return finish(job, tell);
+}
+
+// The years that lack pictures once more, and only those: the others are still here. All years share one scale of
+// colours, so they are drawn again together.
+async function again() {
+  const job = lacking, tell = teller();
+  if (await job.brightness === null) {
+    job.brightness = measure(job);
+    if (await job.brightness) job.results.clear(); // they were taken for ordinary ground
+  }
+  const years = job.wanted.filter((year) => !job.results.has(year) || job.results.get(year).lost);
+  if (years.length) await fill(job, years, tell);
+  return finish(job, tell);
+}
+
+function measure({ box, wanted, found }) {
+  const there = wanted.filter((year) => found.has(year) && found.get(year).length);
+  const three = [...new Set([there[0], there[there.length >> 1], there.at(-1)])];
+  return tooBright({ box, lost: 0 }, three.map((year) => found.get(year)[0].tiles[0]));
+}
+
+// Makes these years of a timelapse. One that fails doesn't stop the others.
+async function fill(job, years, tell) {
+  const { order, box, half, months, wanted, found, results } = job;
+  const done = new Map(years.map((year) => [year, 0])); // how far each year is, from 0 to 1
   const report = () => {
-    const ready = [...done.values()].filter((part) => part === 1).length;
+    const ready = [...results.values()].filter(({ lost, levels }) => levels || !lost).length;
     const stage = ready ? `blending clear days, ${ready} of ${wanted.length} years ready` : "looking for days without clouds";
-    tell(stage, 5 + (91 * [...done.values()].reduce((sum, part) => sum + part, 0)) / wanted.length);
+    tell(stage, 5 + (91 * [...done.values()].reduce((sum, part) => sum + part, 0)) / years.length);
   };
   report();
 
-  const found = new Map(await Promise.all(wanted.map(async (year) => [year, await passesOver(box, year, months).catch(reach)])));
-  const there = wanted.filter((year) => found.get(year).length);
-  if (!there.length) throw new Problem("The satellite has no pictures of this place. It covers land and coasts, but not the open sea or the poles.");
-  const three = [...new Set([there[0], there[there.length >> 1], there.at(-1)])].filter(Boolean);
-  const sample = { box, lost: 0 };
-  const brightness = tooBright(sample, three.map((year) => found.get(year)[0].tiles[0]));
+  await Promise.all(years.filter((year) => !found.has(year)).map((year) =>
+    passesOver(box, year, months).then((passes) => found.set(year, passes), () => { /* it isn't in the list then */ })));
+  if (![...found.values()].some((passes) => passes.length)) {
+    if (found.size < wanted.length) throw unreachable(order);
+    throw new Problem("The satellite has no pictures of this place. It covers land and coasts, but not the open sea or the poles.");
+  }
+  job.brightness ??= measure(job);
 
-  const results = await Promise.all(wanted.map(async (year) => {
+  await Promise.all(years.map(async (year) => {
+    const made = await makeYear(year), before = results.get(year);
+    if (!before || !before.levels || (made.levels && made.lost < before.lost)) results.set(year, made);
+    done.set(year, 1);
+    report();
+  }));
+
+  async function makeYear(year) {
     const passes = found.get(year), looked = [];
-    const area = { box, half, size: 2 * half, lost: 0 };
+    const area = { box, half, size: 2 * half, lost: passes ? 0 : 1 };
     const skip = (why) => ({ year, lost: area.lost, why: area.lost ? "its pictures didn't arrive" : why });
-    if (!passes.length) { done.set(year, 1); report(); return skip("no Sentinel-2 passes found"); }
+    if (!passes || !passes.length) return skip("no Sentinel-2 passes found");
     // First as many cloud maps as should do for three clear views; then, while the year is short of those, three more at a time,
     // and content with fewer views.
+    const began = Date.now();
     let next = Math.max(VIEWS, 1 + passes.findIndex((pass) => pass.expected > VIEWS - 0.15) || 6), chosen = null;
     for (const [round, [views, share]] of ENOUGH.entries()) {
-      const batch = passes.slice(looked.length, looked.length + next);
+      const batch = passes.slice(looked.length, looked.length + next), before = area.lost;
       let read = 0;
       await Promise.all(batch.map(async (pass) => {
         await readCloudMap(pass, area);
@@ -527,25 +572,35 @@ async function make(order) {
       looked.push(...batch);
       chosen = choose(looked);
       if (chosen.share(views) >= share || looked.length === passes.length) break;
+      // Not more of them from a service that is down or stuck: the other years are waiting, and this one can be asked for again.
+      const none = area.lost - before === batch.reduce((sum, pass) => sum + pass.tiles.length, 0);
+      if (none || (area.lost && Date.now() - began >= PATIENCE)) break;
       next = 3;
     }
     let got = 0;
     const pictures = chosen.picks.reduce((sum, pass) => sum + pass.tiles.length, 0);
     area.step = () => { done.set(year, Math.max(done.get(year), 0.5 + (0.45 * ++got) / pictures)); report(); };
-    const bright = await brightness;
-    const blended = pictures ? await blend(chosen.picks, area, bright) : null;
-    done.set(year, 1);
-    report();
+    const blended = pictures ? await blend(chosen.picks, area, await job.brightness) : null;
     if (!blended) return skip("no clear view in any pass");
     if (blended.empty > 0.5) return skip("mostly outside the satellite's coverage");
     return { year, lost: area.lost, ...blended, maps: looked.length };
-  }));
+  }
+}
 
-  const shown = results.filter((result) => result.levels), lost = [sample, ...results].some((part) => part.lost);
+// The timelapse of the years that are there, for the page.
+async function finish(job, tell) {
+  const { order, place, known, wikipedia, side, half, months, wanted } = job, { center } = place;
+  const results = wanted.map((year) => job.results.get(year)), bright = await job.brightness;
+  const shown = results.filter((result) => result.levels), lost = bright === null || results.some((result) => result.lost);
   if (!shown.length) throw lost ? unreachable(order) : new Problem("No year had a usable picture of this place. Try other months, or a later first year.");
-  if (lost) place.notes.push(`Some of the pictures didn't arrive, so a year may be missing, or look worse than it should. ${order.private ? "Search again" : "Reload the page"} to get the rest.`);
+  lacking = lost ? job : null;
+  const poorer = shown.filter((result) => result.lost).map((result) => result.year);
+  const worse = poorer.length > 1 ? "those years may look worse than they should" : "that year may look worse than it should";
+  const notes = [...place.notes];
+  if (poorer.length) notes.push(`Not all pictures of ${poorer.join(", ")} arrived, so ${worse}.`);
+  if (bright === null) notes.push("The pictures that show how bright the ground is didn't arrive, so sand may look yellow and washed out.");
   tell("matching the colours", 97);
-  const tables = correct(shown, await brightness, 2 * half);
+  const tables = correct(shown, bright, 2 * half);
   const years = [];
   for (const [i, result] of shown.entries()) {
     years.push({
@@ -562,13 +617,14 @@ async function make(order) {
     wikipedia: await wikipedia,
     used: { place: center.join(", "), size: `${kilometres}km`, months: months.join("-"), wiki: place.wiki }, // all that a link to it needs, with the years
     lost,
+    again: lost, // this worker can get the rest
     size_km: [kilometres, kilometres],
     pixel_m: side / (2 * half),
     shape: [2 * half, 2 * half],
     months: names[0] === names[1] ? names[0] : names.join("–"),
     years,
     skipped: results.filter((result) => result.why).map(({ year, why }) => ({ year, why: unfinished(year, months) ? `${names.join("–")} ${year} isn't over yet` : why })),
-    notes: place.notes,
+    notes,
     credit: `Contains modified Copernicus Sentinel data ${first === latest ? first : `${first}–${latest}`}`,
     command: `uvx earthlapse@latest timelapse "${plain || center.join(", ")}" --center=${center.join(",")} --size ${kilometres}km --months ${months.join("-")} --from ${first}`,
   };
