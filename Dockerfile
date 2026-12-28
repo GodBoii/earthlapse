@@ -14,5 +14,7 @@ ENV EARTHLAPSE_CACHE=/data/cache EARTHLAPSE_OUT=/data/timelapses
 RUN useradd --home-dir /data --create-home --uid 10001 earthlapse
 USER earthlapse
 EXPOSE 8765
+# Python as a container's first process ignores the usual SIGTERM. This one it takes as Ctrl+C.
+STOPSIGNAL SIGINT
 ENTRYPOINT ["/app/.venv/bin/earthlapse", "web", "--host", "0.0.0.0", "--port", "8765", "--no-browser"]
 CMD ["--allowed-host", "localhost"]
