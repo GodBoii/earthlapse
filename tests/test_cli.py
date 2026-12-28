@@ -337,6 +337,20 @@ def test_the_help_says_what_a_name_with_a_center_does_and_what_size_defaults_to(
     assert "fit the place, or 6 km around --center" in words
 
 
+@pytest.mark.parametrize("option, value", [("--center", "-20.545,-175.393"), ("--center", "-.5,30"), ("--bbox", "-115,36,-114.8,36.2")])
+def test_coordinates_can_start_with_a_minus(monkeypatch, option, value):
+    asked = []
+    monkeypatch.setattr(cli, "run_timelapse", lambda args: asked.append(args) or 0)
+    assert cli.main(["timelapse", "Hunga Tonga", option, value, "--size", "6km"]) == 0
+    assert (asked[0].place, getattr(asked[0], option[2:]), asked[0].size) == ("Hunga Tonga", value, "6km")
+
+
+def test_a_forgotten_center_is_still_noticed(capsys):
+    with pytest.raises(SystemExit):
+        cli.main(["timelapse", "Hunga Tonga", "--center", "--size", "6km"])
+    assert "--center: expected one argument" in capsys.readouterr().err
+
+
 def test_a_refused_place_search_points_to_center_and_bbox(monkeypatch, capsys):
     def refused(*args, **kwargs):
         raise PlaceSearchFailed("OpenStreetMap's place search turned the request away (HTTP 403 Forbidden).")

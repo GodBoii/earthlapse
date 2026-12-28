@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import math
+import re
 import sys
 import urllib.error
 from collections.abc import Callable
@@ -212,8 +213,19 @@ def run_timelapse(args: argparse.Namespace) -> int:
     return 0
 
 
+def _join_coordinates(argv: list[str]) -> list[str]:
+    """Turn "--center -20.5,30" into "--center=-20.5,30": before 3.14, Python takes the -20.5,30 for an option."""
+    joined: list[str] = []
+    for text in argv:
+        if joined and joined[-1] in ("--center", "--bbox") and re.match(r"-[\d.]", text):
+            joined[-1] += f"={text}"
+        else:
+            joined.append(text)
+    return joined
+
+
 def main(argv: list[str] | None = None) -> int:
-    args = build_parser().parse_args(argv)
+    args = build_parser().parse_args(_join_coordinates(sys.argv[1:] if argv is None else argv))
     if args.command == "cache":
         cache = Cache()
         try:
