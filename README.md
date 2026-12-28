@@ -41,7 +41,7 @@ Everywhere else, and in everything you make with the program, a pixel is 10 m at
 
 - **What you get.** Name a place. earthlapse finds the passes of the European Sentinel-2 satellites over it, picks the clear views, removes the clouds and writes a timelapse: GIF, WebP or MP4, one frame per year, each frame labelled and credited.
 - **What shows.** Pixels are 10 m: airports, roads, factories, floods, coastlines, mines and forests show clearly; houses and cars don't. It is not a high-resolution camera.
-- **Water and vegetation.** Add [`--water`](#water) for open water or [`--green`](#green-vegetation) for green vegetation inside the box each year, in km². You can use both together.
+- **Water and vegetation.** Add [`--water`](#water) for open water or [`--green`](#green-vegetation) for green vegetation inside the box each year, in km². You can use both together. They are command line options. An AI agent can ask for the water figures too, but not the green ones. The page in your browser, the website and the GitHub action have neither yet.
 
 <details>
 <summary>How it treats clouds, colours and deserts</summary>
@@ -111,7 +111,7 @@ can start downloads and see the timelapses. Keep it off the public internet.
 
 ![The page of earthlapse web: a search box, and Navi Mumbai's airport in 2026 above a slider for the years](https://github.com/supremeinferno/earthlapse/raw/main/docs/web.webp)
 
-The page runs on your computer and answers only your computer. Your timelapses stay there too, in `~/earthlapse`. Only the place name goes to OpenStreetMap, and the area to the satellite catalogue. If you know the point, type it as `18.99, 73.07` and nothing is looked up by name. **Use my location** does the same with the spot you are at, rounded to about 100 m, once your browser has asked you. `--port` picks the port, and `--no-browser` only prints the address. Ctrl+C in the terminal stops it.
+The page runs on your computer, and your timelapses stay there, in `~/earthlapse`. Only the place name goes to OpenStreetMap, and the area to the satellite catalogue. If you know the point, type it as `18.99, 73.07` and nothing is looked up by name. **Use my location** does the same with the spot you are at, rounded to about 100 m, once your browser has asked you. `--port` picks the port, and `--no-browser` only prints the address. Ctrl+C in the terminal stops it.
 
 ### Run the page in Docker
 
@@ -255,7 +255,7 @@ Some files add 1000 to both bands. Each tile's red band is checked against its o
 
 <!-- mcp-name: io.github.supremeinferno/earthlapse -->
 
-`earthlapse mcp` runs earthlapse as an [MCP](https://modelcontextprotocol.io) server, so an AI agent can make timelapses for you. Ask "how was Navi Mumbai's new airport built?" and the agent gets back every year side by side in one picture, which it can look at and describe, along with the saved animation, the place OpenStreetMap matched, and how clear each year was. For questions about lakes, rivers or coasts it can ask for the water figures too (`water: true`).
+`earthlapse mcp` runs earthlapse as an [MCP](https://modelcontextprotocol.io) server, so an AI agent can make timelapses for you. Ask "how was Navi Mumbai's new airport built?" and the agent gets back every year side by side in one picture, which it can look at and describe, along with the saved animation, the place OpenStreetMap matched, and how clear each year was. For questions about lakes, rivers or coasts it can ask for the water figures too (`water: true`). `--green` is only on the command line.
 
 After installing (above), add it to your agent. Claude Code:
 
@@ -284,7 +284,7 @@ If an app can't find the command, use the full path that `which earthlapse` prin
 
 ### The agent skill
 
-[`skills/earthlapse`](https://github.com/supremeinferno/earthlapse/blob/main/skills/earthlapse/SKILL.md) is an agent skill: it tells an agent when to reach for earthlapse and how to read what comes back. It tells the agent to check that the right place was matched, to look at every year before describing anything, to quote no figures but earthlapse's own water ones (as rough, and for the box), and to pass on the credit line. It also covers using the command line when the MCP server isn't connected.
+[`skills/earthlapse`](https://github.com/supremeinferno/earthlapse/blob/main/skills/earthlapse/SKILL.md) is an agent skill: it tells an agent when to reach for earthlapse and how to read what comes back. It tells the agent to check that the right place was matched, to look at every year before describing anything, to quote no figures but earthlapse's own, for open water and green vegetation (as rough, and for the box), and to pass on the credit line. It also covers using the command line when the MCP server isn't connected.
 
 For Claude Code, download it into your skills folder:
 
@@ -305,6 +305,7 @@ Codex and other agents that read `SKILL.md` files keep skills in their own folde
 6. **Bright ground.** If more than 10% of the median year's picture has red, green or blue cut off at the top, but not all three (snow and cloud are white anyway), the same passes' red, green and blue bands are read, and all years are blended again from those. Most files have 1000 added to every value and some don't; comparing the bands with the ready-made picture shows which.
 7. **Frames.** Haze is removed per frame (see [In plain words](#in-plain-words)) and one brightness scale is set for all frames (one for each colour, or in a desert one for all three, so that sand doesn't turn grey). The place, year and months go in a bar above the picture, with a small "earthlapse" at its right, and a scale bar and the data credit in a bar below it, so no label covers the ground.
 8. **Water, if asked.** The same passes' green and near-infrared bands are read on 20 m pixels, or the frame's own pixel size if that is coarser, and measured as described under [Water](#water).
+9. **Green vegetation, if asked.** The same passes' red and near-infrared bands are read on the frame's own pixels, and measured as described under [Green vegetation](#green-vegetation).
 
 The code is small and commented. Start with [`composite.py`](https://github.com/supremeinferno/earthlapse/blob/main/src/earthlapse/composite.py).
 
@@ -315,7 +316,9 @@ The code is small and commented. Start with [`composite.py`](https://github.com/
 - **Persistent cloud.** In places that are cloudy all year, some pixels are only ever seen through cloud. The run says what share of the area, once it is 0.5% or more.
 - **Thin cloud.** The cloud maps miss some thin cloud and haze. The median drops it when few of a year's views have it; when most do, it shows as a milky patch on that year's frame.
 - **Large areas.** Past about 12 km, pixels become 20 m or coarser so runs stay quick.
-- **Water figures.** Open water only, inside the box, from a few snapshots a year (see [Water](#water)). Water under floating plants, and very muddy water, can be missed. Nothing else is measured: built-up area, forest and crops are there to see, not to count.
+- **Water figures.** Open water only, inside the box, from a few snapshots a year (see [Water](#water)). Water under floating plants, and very muddy water, can be missed.
+- **Vegetation figures.** Everything green inside the box together: crops, lawns and trees (see [Green vegetation](#green-vegetation)). Sparse plants can be missed.
+- **Nothing else is measured.** Built-up area, forest on its own and single crops are there to see, not to count.
 
 ## Data and credit
 

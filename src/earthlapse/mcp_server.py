@@ -19,7 +19,7 @@ import urllib.error
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 import anyio
 from mcp.server.mcpserver import Context, MCPServer
@@ -70,12 +70,29 @@ or with center="lat,lon".
 - For lakes, reservoirs, rivers, floods, wetlands or coastlines, set water=true to get the open \
 water inside the box each year, in km². It is the box, not the whole place, and each year is a \
 few passes, so tides and the passes' dates move it: give the figures as rough and describe big, \
-lasting changes. Water is the only thing earthlapse measures; don't put numbers on anything else.
+lasting changes. Water is the only thing this tool measures; don't put numbers on anything else. \
+(The command line can also estimate green vegetation: earthlapse timelapse --green.)
 - Anything shared must carry the credit line from the result ("Contains modified Copernicus \
 Sentinel data ...").
 """
 
-server = MCPServer(name="earthlapse", title="earthlapse", version=__version__, instructions=INSTRUCTIONS)
+
+class _Server(MCPServer):
+    async def call_tool(self, name: str, arguments: dict[str, Any], context: Context | None = None) -> CallToolResult:
+        """Refuse arguments the tool doesn't have. The library drops them without a word, and an agent
+        that sent green=true would think it had asked for something."""
+        for tool in await self.list_tools():
+            known = tool.input_schema["properties"]
+            unknown = [argument for argument in arguments if argument not in known]
+            if tool.name == name and unknown:
+                raise ToolError(
+                    f"Nothing was made: {name} has no argument called {' or '.join(unknown)}. It has {', '.join(known)}. "
+                    "Some options, such as --green, are only on the command line: see earthlapse timelapse --help."
+                )
+        return await super().call_tool(name, arguments, context)
+
+
+server = _Server(name="earthlapse", title="earthlapse", version=__version__, instructions=INSTRUCTIONS)
 # The SDK turns logging on; rasterio then chatters ("boto3 not available...") into the agent's MCP log.
 logging.getLogger("rasterio").setLevel(logging.WARNING)
 

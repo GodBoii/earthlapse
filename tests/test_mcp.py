@@ -160,6 +160,15 @@ def test_mistakes_are_explained_with_the_tool_argument_names(downloads):
     assert "from_year" in message and "--" not in message
 
 
+@pytest.mark.parametrize("extra", [{"green": True}, {"seconds": 2, "max_mb": 5}])
+def test_an_argument_the_tool_doesnt_have_is_refused_not_dropped(downloads, tmp_path, extra):
+    result = call({"place": "Test Place", **extra})
+    assert result.is_error
+    message = result.content[0].text
+    assert all(name in message for name in extra) and "from_year" in message and "command line" in message
+    assert not (tmp_path / "out").exists()  # nothing was made
+
+
 def test_the_out_extension_picks_the_format_and_names_go_in_the_output_folder(downloads, tmp_path):
     result = call({"place": "Test Place", "from_year": 2025, "to_year": 2026, "out": "berlin.gif"})
     path = Path(result.structured_content["path"])

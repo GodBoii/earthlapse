@@ -1,13 +1,13 @@
 ---
 name: earthlapse
-description: Show how any place on Earth has changed since 2017 with earthlapse, which makes cloud-free yearly satellite timelapses from free Sentinel-2 images, plus one picture of every year side by side to look at, and can measure the open water in the area each year. Use this skill whenever someone asks how a place changed over the years, or wants to see something being built, growing, drying up, flooding, eroding, mined or cleared, as seen from above. For example "show me how the new airport was built", "how much has this lake shrunk since 2018", "before and after satellite images of the coastal road", "is the glacier retreating", "deforestation near this town", "construction progress at the gigafactory", "timelapse of my city growing". Use it even when they don't say satellite or timelapse, and when they want a shareable satellite animation (GIF, WebP or MP4) of a place. It also says when earthlapse can't help (single houses, this week's images, before 2015) and how to describe the change honestly.
+description: Show how any place on Earth has changed since 2017 with earthlapse, which makes cloud-free yearly satellite timelapses from free Sentinel-2 images, plus one picture of every year side by side to look at, and can measure the open water or green vegetation each year. Use this skill whenever someone asks how a place changed over the years, or wants to see something being built, growing, drying up, flooding, eroding, mined or cleared, as seen from above. For example "show me how the new airport was built", "how much has this lake shrunk since 2018", "before and after satellite images of the coastal road", "is the glacier retreating", "deforestation near this town", "construction progress at the gigafactory", "timelapse of my city growing". Use it even when they don't say satellite or timelapse, and when they want a shareable satellite animation (GIF, WebP or MP4) of a place. It also says when earthlapse can't help (single houses, this week's images, before 2015) and how to describe the change honestly.
 license: MIT
 compatibility: Needs the earthlapse MCP server (its tool is called timelapse) or the earthlapse command, and internet access.
 ---
 
 # earthlapse: how a place changed, seen from orbit
 
-earthlapse makes one cloud-free picture per year of a square area, from the same months of every year, and saves them as an animation. It also gives you every year side by side in one still picture. That picture is what you look at, because you can't watch an animation. The images come from the European Sentinel-2 satellites: free, public, 10 m pixels. On request it also measures the open water in the area each year; that is the only thing it measures.
+earthlapse makes one cloud-free picture per year of a square area, from the same months of every year, and saves them as an animation. It also gives you every year side by side in one still picture. That picture is what you look at, because you can't watch an animation. The images come from the European Sentinel-2 satellites: free, public, 10 m pixels. On request it also measures the open water in the area each year, and on the command line the green vegetation too. Those two are all it measures.
 
 ## Pick the route
 
@@ -46,7 +46,7 @@ earthlapse timelapse "Navi Mumbai International Airport" \
 - Always pass `--out`. Without it, the command writes a GIF into the current folder, which may be the user's project.
 - Pass `--sheet` and open that image: it's every year side by side.
 - Read stderr. The matched place ("Found ..."), one line per year and the credit line are printed there, while stdout holds only the output path. Don't use `--quiet`.
-- Other options: `--center LAT,LON`, `--size 8km`, `--bbox W,S,E,N`, `--from YEAR`, `--to YEAR`, `--months 1-4`, and `--water`, which prints the open water each year on stderr. `earthlapse timelapse --help` lists them all.
+- Other options: `--center LAT,LON`, `--size 8km`, `--bbox W,S,E,N`, `--from YEAR`, `--to YEAR`, `--months 1-4`, `--water`, which prints the open water each year on stderr, and `--green`, which does the same for green vegetation (0.1.7 and later; the MCP tool doesn't have it). `earthlapse timelapse --help` lists them all.
 
 ## Check before you describe anything
 
@@ -60,11 +60,12 @@ earthlapse timelapse "Navi Mumbai International Airport" \
 - Each frame blends a few passes from the same months of one year. Differences between frames can come from tides, water levels, crop cycles or recent rain, not only lasting change. Say so when it matters.
 - A milky or bluish patch over part of one year is usually thin cloud the cloud maps missed. Check the years either side before calling it a change.
 - Pixels are 10 m. Airports, roads, bridges, large buildings, quarries, fields, rivers, lakes and coastlines show. Houses, cars, people and single trees don't, so don't describe details smaller than a few pixels.
-- The only figures to give are earthlapse's water figures. When you quote them:
+- The only figures to give are earthlapse's own, for open water and green vegetation. When you quote them:
   - say they are for the box, not the whole lake or river, unless the box clearly holds all of it;
   - keep earthlapse's rounding and call them rough. Each year is a few snapshots, usually three to six, so tides, floods, dry spells and the dates of the passes move them;
   - give a change as a direction and a rough size, such as "about 7 km² more open water than in 2022", and check it against the pictures. If the two disagree, say so. Don't turn it into a percentage: the box isn't the lake, and the figures are too rough for one;
-  - on tidal coasts and creeks, treat small differences between years as tide, not change.
+  - on tidal coasts and creeks, treat small differences between years as tide, not change;
+  - green counts crops, lawns and trees alike, and harvests and rain move it. A drop alone doesn't show that trees were cut.
 - Don't give any other area, length or percentage, such as built-up area, forest cleared or "the coast moved 200 m". earthlapse doesn't measure those, and figures read off a picture are guesses. Describe that change in words, and if the user needs the number, say it needs a measurement earthlapse doesn't make.
 - If the change the user asked about isn't visible, say so. The box may be in the wrong place, the months may be wrong for it, or it may be too small for 10 m pixels.
 - Facts you know from elsewhere, like an opening date or who built something, are fine to add. Keep them apart from what the images show.
@@ -85,6 +86,6 @@ earthlapse timelapse "Navi Mumbai International Airport" \
 - Single houses, cars or people, or anything else smaller than about 30 m.
 - Something that came and went within one year (a flood, a festival), unless you set the months to that window and accept heavy cloud.
 - Night lights, heights, weather, or maps and directions.
-- Measuring anything but open water, such as built-up area, forest, crops or lengths. It shows those changes but doesn't measure them.
+- Measuring anything but open water and green vegetation, such as built-up area, forest, crops or lengths. It shows those changes but doesn't measure them.
 
 Say what earthlapse can show instead, if anything. For a house, that could be the whole neighbourhood growing around it.
