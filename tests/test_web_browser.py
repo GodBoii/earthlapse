@@ -179,6 +179,38 @@ def test_recent_uses_the_latest_timelapse_for_the_same_place(tab, page):
     assert parse_qs(urlsplit(recent.get_attribute("href")).fragment)["months"] == ["4-6"]
 
 
+def test_a_search_that_cant_start_says_if_its_the_internet_or_the_browser(tab, page):
+    browser_tab, origin = tab
+    ready = {**page.make()["place"], "file": None}
+    made = {**ready, "id": "made", "title": "Made Here"}
+    script = ""  # what the website sends as its search; None: it can't be reached
+
+    def send(route):
+        route.abort() if script is None else route.fulfill(content_type="text/javascript", body=script)
+
+    browser_tab.route("**/places.json", lambda route: route.fulfill(json={"places": [ready], "search": "fake-search.js"}))
+    browser_tab.context.route("**/fake-search.js", send)
+    browser_tab.goto(origin)
+    said = browser_tab.locator("#problem")
+    for script, words in [
+        (None, "Couldn't load the search. Check the internet connection, then try again."),
+        ("notInThisBrowser();", "This browser can't make timelapses. Try a newer one."),
+        ("let unreadable = ;", "This browser can't make timelapses. Try a newer one."),
+        (None, "Couldn't load the search. Check the internet connection, then try again."),
+    ]:
+        submit(browser_tab, button="Search")
+        expect(said).to_have_text(words)
+    script = f"self.onmessage = () => {{ self.postMessage({{found: {{}}}}); self.postMessage({{made: {json.dumps(made)}}}); }};"
+    submit(browser_tab, button="Search")  # the internet is back
+    expect(browser_tab.get_by_role("heading", name="Made Here", exact=True)).to_be_visible()
+    expect(said).to_be_hidden()
+
+    script = None  # a shared link has no form to try again with
+    browser_tab.goto("about:blank")
+    browser_tab.goto(f"{origin}/#at=52.38,13.73&size=6&months=7-9&from=2024&place=Test+Place")
+    expect(said).to_have_text("Couldn't load the search. Check the internet connection, then reload the page.")
+
+
 def test_photos_from_a_plane_of_the_part_that_the_frame_is_on(tab, page):
     """The real site/search/photos.js, with a map service that has only made-up photos."""
     browser_tab, origin = tab

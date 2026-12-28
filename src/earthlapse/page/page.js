@@ -1076,13 +1076,19 @@ async function follow(job) {
 function make(order) {
   looking = null;
   let worker;
-  const failed = () => { giveUp(); problem("This browser can't make timelapses. Try a newer one."); };
-  try { worker = new Worker(searchFile); } catch { return failed(); }
+  const failed = (why) => { giveUp(); problem(why); };
+  const tooOld = "This browser can't make timelapses. Try a newer one.";
+  try { worker = new Worker(searchFile); } catch { return failed(tooOld); }
   const mine = search = { worker, found: null, linked: order.linked };
   let job = order.linked || order.region ? { name: [order.title, order.region].filter(Boolean).join(", ") } : {};
   const named = order.guessed || (!order.linked && !POINT.test(order.place.trim()));
   text("wait", `${named ? "Another place of that name? Stop, and add the city or country." : "Your browser is making it now."} It takes about half a minute and 3 to 30 MB of data.`);
-  worker.onerror = failed;
+  worker.onerror = async ({ message }) => {
+    // With a message, the script began and broke. Without one it never came, or this browser can't read it.
+    const came = message || await fetch(searchFile, { method: "HEAD", cache: "no-store" }).then(({ ok }) => ok, () => false);
+    if (search !== mine) return; // stopped in the meantime
+    failed(came ? tooOld : `Couldn't load the search. Check the internet connection, then ${order.linked ? "reload the page" : "try again"}.`);
+  };
   worker.onmessage = ({ data }) => {
     if (data.problem) {
       giveUp();
