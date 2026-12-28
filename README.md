@@ -97,8 +97,7 @@ earthlapse web        # or, without installing: uvx earthlapse@latest web
 This opens a page on your own computer where you type a place, watch the download, step through the years, drag a line between any two of them, and download the MP4, GIF or WebP.
 
 By default, only this computer can reach the page. To serve it on a trusted
-home network, use the server's IPv4 address and the name you type in your browser
-(new, [not in 0.1.6](#newest-version)).
+home network, use the server's IPv4 address and the name you type in your browser.
 For example, if `nas.local` points to `192.168.1.20`, run
 
 ```sh
@@ -187,14 +186,14 @@ earthlapse timelapse "Lake Mead" --geotiff-dir years              # one map per 
 | `--size` | Side of the square area, like `8km`. Default: fits the place's outline, between 4 and 25 km, or 6 km around `--center`. At most 192 km. |
 | `--out` | `.gif` (default, kept under 3 MB), `.webp` (full size, small) or `.mp4` (crossfades, for social media). |
 | `--width` | Width of the animation in pixels. Default: 720. |
-| `--max-mb` | Biggest size allowed for a GIF, in MB (1,000,000 bytes). Default: 3. GIF only (errors with .webp or .mp4). New, [not in 0.1.6](#newest-version). |
-| `--seconds` | Seconds per year, for example `--seconds 1.5`. Defaults to 0.8 for GIF and WebP, 0.9 for MP4. The last year stays longer. New, [not in 0.1.6](#newest-version). |
+| `--max-mb` | Biggest size allowed for a GIF, in MB (1,000,000 bytes). Default: 3. GIF only (errors with .webp or .mp4). |
+| `--seconds` | Seconds per year, for example `--seconds 1.5`. Defaults to 0.8 for GIF and WebP, 0.9 for MP4. The last year stays longer. |
 | `--frames-dir` | Also save every year as a full-size PNG. |
-| `--geotiff-dir` | Also save each year as a full-size GeoTIFF without labels or bars. A mask shows which pixels no pass covered. The credit is in the file's tags. New, [not in 0.1.6](#newest-version). |
+| `--geotiff-dir` | Also save each year as a full-size GeoTIFF without labels or bars. A mask shows which pixels no pass covered. The credit is in the file's tags. |
 | `--sheet` | Also save every year side by side in one picture (`.jpg` or `.png`). |
 | `--no-watermark` | Leave out the small "earthlapse" at the right of the bar above each picture. The data credit stays. |
 | `--water` | Also measure the open water in the area each year, in km². Downloads two more bands per pass, about a third more for an 8 km area. See [Water](#water). |
-| `--green` | Estimate green vegetation in the box each year, in km². Reads the red and near-infrared bands. See [Green vegetation](#green-vegetation). New, [not in 0.1.6](#newest-version). |
+| `--green` | Estimate green vegetation in the box each year, in km². Reads the red and near-infrared bands. See [Green vegetation](#green-vegetation). |
 | `--max-passes` | Most passes blended per year (default 6). A big area can get a few more, for parts that no chosen pass covers at all, such as a strip only a neighbouring tile reaches. |
 | `--quiet` | Print only the path of the finished file, for use in scripts. |
 | `--no-cache` | Download everything again and keep no copy. |
@@ -202,12 +201,6 @@ earthlapse timelapse "Lake Mead" --geotiff-dir years              # one map per 
 The first run downloads about 15 MB per year shown, only the parts of each file under your area, so a ten-year timelapse takes two or three minutes on a home connection. A desert needs about three times as much, because its colour bands are read as well. Everything is cached in `~/.cache/earthlapse`, or in the folder named by `$EARTHLAPSE_CACHE`, so trying another format or width takes seconds. You can delete that folder at any time.
 
 Run `earthlapse cache` to see the folder and how much space the downloads use. `earthlapse cache --clear` removes only files that earthlapse put there and reports the space freed.
-
-<a id="newest-version"></a>`--green`, `--max-mb`, `--seconds`, `--geotiff-dir`, `earthlapse cache`, `earthlapse web --host` and the MCP server's care with files that exist already came after 0.1.6. Until the next release, run them from the newest code:
-
-```sh
-uvx --from git+https://github.com/supremeinferno/earthlapse earthlapse cache
-```
 
 ## Water
 
@@ -279,7 +272,7 @@ Cursor, Claude Desktop and other apps, in their MCP settings:
 
 If an app can't find the command, use the full path that `which earthlapse` prints. earthlapse is also in the [official MCP registry](https://registry.modelcontextprotocol.io/), as `io.github.supremeinferno/earthlapse`.
 
-- Animations are saved in `~/earthlapse`, or in the folder named by `$EARTHLAPSE_OUT`, not in your project, unless the agent names a full path. Outside that folder, an agent can't write over a file that earthlapse didn't make (new, [not in 0.1.6](#newest-version)).
+- Animations are saved in `~/earthlapse`, or in the folder named by `$EARTHLAPSE_OUT`, not in your project, unless the agent names a full path. Outside that folder, an agent can't write over a file that earthlapse didn't make.
 - A place that hasn't been fetched before takes a minute or more, and some agents stop waiting for a tool after about a minute. So earthlapse answers within 40 seconds with "still working", and the agent calls again. The download carries on in between and nothing is fetched twice. If your agent waits longer (Claude Code's `MCP_TOOL_TIMEOUT`, Codex's `tool_timeout_sec`), set `EARTHLAPSE_MCP_WAIT` to a higher number of seconds to get the result in one call.
 
 ### The agent skill
