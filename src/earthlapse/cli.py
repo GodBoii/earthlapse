@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import difflib
 import math
 import re
 import sys
@@ -15,6 +16,9 @@ from .cache import Cache
 from .pipeline import FORMATS, NothingToShow, check_places, green_report, make_plan, make_timelapse, water_report
 from .place import POINT_SIDE_M, PlaceNotFound, PlaceSearchFailed
 from .render import GIF_MAX_BYTES
+
+
+COMMANDS = ("timelapse", "web", "mcp", "cache")
 
 
 def _logger(quiet: bool) -> Callable[[str], None]:
@@ -224,8 +228,26 @@ def _join_coordinates(argv: list[str]) -> list[str]:
     return joined
 
 
+def _command_for(words: list[str]) -> str:
+    return 'earthlapse timelapse "{}"'.format(" ".join(words).strip("“”"))
+
+
 def main(argv: list[str] | None = None) -> int:
-    args = build_parser().parse_args(_join_coordinates(sys.argv[1:] if argv is None else argv))
+    argv = _join_coordinates(sys.argv[1:] if argv is None else argv)
+    if argv and argv[0] not in COMMANDS and not argv[0].startswith("-"):
+        if close := difflib.get_close_matches(argv[0].lower(), COMMANDS, n=1, cutoff=0.8):
+            print(f'earthlapse: there is no command "{argv[0]}". Did you mean "{close[0]}"?', file=sys.stderr)
+        else:  # a place, without the command before it
+            options = next((i for i, text in enumerate(argv) if text.startswith("-")), len(argv))
+            print(f"earthlapse: to see how a place changed, write: {_command_for(argv[:options])}", file=sys.stderr)
+        return 2
+    parser = build_parser()
+    args, extra = parser.parse_known_args(argv)
+    if extra and args.command == "timelapse" and args.place and " " not in args.place and not any(e.startswith("-") for e in extra):
+        print(f"earthlapse: a name of more than one word needs quotes: {_command_for([args.place, *extra])}", file=sys.stderr)
+        return 2
+    if extra:
+        parser.error(f"unrecognized arguments: {' '.join(extra)}")
     if args.command == "cache":
         cache = Cache()
         try:
@@ -257,7 +279,11 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 3
     except (urllib.error.URLError, TimeoutError, ConnectionError) as error:
-        print(f"earthlapse: network problem: {getattr(error, 'reason', error)}", file=sys.stderr)
+        print(
+            f"earthlapse: couldn't reach the satellite image catalogue or OpenStreetMap ({getattr(error, 'reason', error)}). "
+            "Check the internet connection, then run the same command again.",
+            file=sys.stderr,
+        )
         return 3
     except OSError as error:  # after the network's own errors, which are OSErrors too
         print(f"earthlapse: can't read or write a file: {error}", file=sys.stderr)

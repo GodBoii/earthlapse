@@ -1,5 +1,6 @@
 """The command line, offline: the place lookup, the catalogue and the downloads are faked."""
 
+import urllib.error
 from datetime import date
 from pathlib import Path
 
@@ -372,6 +373,48 @@ def test_a_refused_place_search_points_to_center_and_bbox(monkeypatch, capsys):
     assert "--center LAT,LON" in err and "--bbox W,S,E,N" in err and "EARTHLAPSE_NOMINATIM_URL" in err
 
 
+def test_no_internet_says_what_to_do(monkeypatch, capsys):
+    def nothing(*args, **kwargs):
+        raise urllib.error.URLError("[Errno 8] nodename nor servname provided, or not known")
+
+    monkeypatch.setattr(pipeline, "resolve_area", nothing)
+    assert cli.main(["timelapse", "Lake Mead"]) == 3
+    said = capsys.readouterr().err
+    assert "Check the internet connection, then run the same command again" in said and "Errno 8" in said
+
+
+@pytest.mark.parametrize(
+    "argv, said",
+    [
+        (["Lake Mead"], 'earthlapse timelapse "Lake Mead"'),
+        (["Lake", "Mead", "--from", "2020"], 'earthlapse timelapse "Lake Mead"'),
+        (["timelapse", "Lake", "Mead"], 'earthlapse timelapse "Lake Mead"'),
+        (["timelapse", "--from", "2020", "New", "York", "City", "--water"], 'earthlapse timelapse "New York City"'),
+        (["timelapse", "“Lake", "Mead”"], 'earthlapse timelapse "Lake Mead"'),  # quotes copied from a chat or a web page
+        (["timelaps", "Lake Mead"], 'Did you mean "timelapse"?'),
+    ],
+)
+def test_common_first_mistakes_show_the_right_command(monkeypatch, capsys, argv, said):
+    monkeypatch.setattr(cli, "run_timelapse", lambda args: pytest.fail("should stop before looking anything up"))
+    assert cli.main(argv) == 2
+    message = capsys.readouterr().err
+    assert said in message and len(message.splitlines()) == 1
+
+
+@pytest.mark.parametrize("argv", [["timelapse", "Lake Mead", "--gren"], ["timelapse", "Lake Mead", "lake.mp4"], ["web", "Lake"], ["--nothing"]])
+def test_other_mistakes_are_left_to_argparse(capsys, argv):
+    with pytest.raises(SystemExit):
+        cli.main(argv)
+    assert "usage: earthlapse" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("name", cli.COMMANDS)
+def test_every_command_is_known_by_its_name(capsys, name):
+    with pytest.raises(SystemExit) as stop:
+        cli.main([name, "--help"])
+    assert stop.value.code == 0 and f"earthlapse {name}" in capsys.readouterr().out
+
+
 def test_a_timeout_is_a_network_problem_not_a_traceback(monkeypatch, capsys):
     def slow(*args, **kwargs):
         raise TimeoutError("timed out")
@@ -379,7 +422,8 @@ def test_a_timeout_is_a_network_problem_not_a_traceback(monkeypatch, capsys):
     monkeypatch.setattr(pipeline, "resolve_area", lambda *a, **k: (Area("Test Place", 13.70, 52.36, 13.76, 52.40), []))
     monkeypatch.setattr(pipeline, "clearest_months", slow)
     assert cli.main(["timelapse", "Test Place", "--no-cache", "--quiet"]) == 3
-    assert "network problem: timed out" in capsys.readouterr().err
+    said = capsys.readouterr().err
+    assert "couldn't reach" in said and "(timed out)" in said
 
 
 def no_downloads(monkeypatch):
